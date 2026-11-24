@@ -1,0 +1,104 @@
+/* Design tokens (SYNOPSIS section 11.2). Components use var(--token) only, never raw hex. */
+:root,
+:root[data-theme='dark'] {
+  --bg: #101112;
+  --surface: #1b1d1f;
+  --surface2: #232629;
+  --border: #2a2e31;
+  --text: #e8e8e8;
+  --muted: #8a9196;
+  --bottleneck: #ff6b2c;
+  --good: #d5ff55;
+  --cause-process: #8a9196;
+  --cause-rework: #b58cff;
+  --cause-changeover: #4fc3f7;
+  --cause-breakdown: #ff4d6d;
+}
+
+:root[data-theme='light'] {
+  --bg: #f4f4f1;
+  --surface: #ffffff;
+  --surface2: #ecece8;
+  --border: #e2e2de;
+  --text: #151617;
+  --muted: #5e666b;
+  --bottleneck: #e8551a;
+  --good: #4e7a00;
+  --cause-process: #8a9196;
+  --cause-rework: #7c4ddb;
+  --cause-changeover: #0288d1;
+  --cause-breakdown: #d81b44;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Space Grotesk', Inter, system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+h1 {
+  margin: 0;
+  font-size: 2rem;
+}
+
+.page {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 3rem 1rem;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.mono {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  margin: 0.25rem 0 0;
+}
+
+.panel {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.panel-good {
+  border-left: 3px solid var(--good);
+}
+
+.panel-alert {
+  border-left: 3px solid var(--bottleneck);
+}
+
+.skeleton {
+  height: 4.5rem;
+  background: var(--surface2);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

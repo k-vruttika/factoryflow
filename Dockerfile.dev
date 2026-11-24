@@ -1,0 +1,13 @@
+# Development image shared by the server and client services (see docker-compose.yml).
+# Dependencies are installed into the image; source is bind-mounted at run time.
+FROM node:20-alpine
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+COPY apps/client/package.json apps/client/
+COPY apps/server/package.json apps/server/
+COPY packages/shared/package.json packages/shared/
+COPY packages/sim-engine/package.json packages/sim-engine/
+RUN npm ci
+
+COPY . .

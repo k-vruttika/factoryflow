@@ -1,0 +1,64 @@
+# Offline development stack: local single-node MongoDB replica set + server + client.
+# MongoDB Atlas stays the default; use this when you have no internet or no Atlas access.
+#   docker compose up --build
+# Client: http://localhost:5173   API: http://localhost:4000/api/v1/health
+services:
+  mongo:
+    image: mongo:7
+    command: ['--replSet', 'rs0', '--bind_ip_all']
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      # Initiates the replica set on first start, then reports healthy once it answers.
+      test: >
+        mongosh --quiet --eval
+        "try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}).ok }"
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 5s
+
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: npm run dev -w @factoryflow/server
+    environment:
+      NODE_ENV: development
+      PORT: '4000'
+      MONGODB_URI: mongodb://mongo:27017/factoryflow?replicaSet=rs0
+      CORS_ORIGINS: http://localhost:5173
+      LOG_LEVEL: info
+    ports:
+      - '4000:4000'
+    volumes:
+      - ./apps:/app/apps
+      - ./packages:/app/packages
+      - /app/apps/server/node_modules
+      - /app/apps/client/node_modules
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  client:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: npm run dev -w @factoryflow/client -- --host 0.0.0.0
+    environment:
+      VITE_API_PROXY_TARGET: http://server:4000
+      CHOKIDAR_USEPOLLING: 'true'
+    ports:
+      - '5173:5173'
+    volumes:
+      - ./apps:/app/apps
+      - ./packages:/app/packages
+      - /app/apps/server/node_modules
+      - /app/apps/client/node_modules
+    depends_on:
+      - server
+
+volumes:
+  mongo-data:

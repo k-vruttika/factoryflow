@@ -1,0 +1,9 @@
+node_modules
+dist
+dev-dist
+coverage
+package-lock.json
+docs/SYNOPSIS.md
+# agent rules are kept verbatim
+AGENTS.md
+CLAUDE.md

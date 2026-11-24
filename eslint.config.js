@@ -1,0 +1,51 @@
+import js from '@eslint/js';
+import globals from 'globals';
+import react from 'eslint-plugin-react';
+import reactHooks from 'eslint-plugin-react-hooks';
+import prettier from 'eslint-config-prettier';
+
+export default [
+  { ignores: ['**/node_modules/**', '**/dist/**', '**/dev-dist/**', '**/coverage/**'] },
+  js.configs.recommended,
+  {
+    files: ['**/*.{js,jsx}'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module' },
+    rules: { 'no-unused-vars': ['error', { argsIgnorePattern: '^_' }] },
+  },
+  // Node-side code: root config files, server, shared
+  {
+    files: ['*.js', 'apps/server/**/*.js', 'apps/client/*.js', 'packages/shared/**/*.js'],
+    languageOptions: { globals: globals.node },
+  },
+  // sim-engine must stay pure: no Node or DOM globals (tests may use node:test)
+  {
+    files: ['packages/sim-engine/**/*.js'],
+    languageOptions: { globals: {} },
+  },
+  {
+    files: ['packages/**/*.test.js'],
+    languageOptions: { globals: globals.node },
+  },
+  {
+    files: ['apps/server/**/*.test.js'],
+    languageOptions: { globals: { ...globals.node, ...globals.jest } },
+  },
+  // Client
+  {
+    files: ['apps/client/src/**/*.{js,jsx}'],
+    plugins: { react, 'react-hooks': reactHooks },
+    languageOptions: {
+      globals: globals.browser,
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
+    settings: { react: { version: '18.3' } },
+    rules: {
+      ...react.configs.flat.recommended.rules,
+      ...react.configs.flat['jsx-runtime'].rules,
+      'react/prop-types': 'off',
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'warn',
+    },
+  },
+  prettier,
+];
