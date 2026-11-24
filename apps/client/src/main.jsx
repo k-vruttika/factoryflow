@@ -1,14 +1,17 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { createBrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
-import './styles.css';
+import { routes } from './app/routes.jsx';
+import { createStore } from './store/index.js';
+import './styles/index.css';
 
-// First visit follows the system setting. TODO(Phase 2): persist per user and add a toggle.
-const prefersLight = window.matchMedia?.('(prefers-color-scheme: light)').matches;
-document.documentElement.dataset.theme = prefersLight ? 'light' : 'dark';
+// The inline script in index.html has already set data-theme; the store reads the same sources.
+const store = createStore();
+const router = createBrowserRouter(routes);
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    <App store={store} router={router} />
   </StrictMode>,
 );

@@ -1,0 +1,89 @@
+/* Glow utilities (SYNOPSIS section 11.1). Glow marks live data only, so these are opt-in classes.
+   Dark theme: soft halo. Light theme: a tinted ring so it stays visible on white and projectors.
+   Everything here is switched off under prefers-reduced-motion. */
+
+@keyframes live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(var(--good) / 0.55);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 7px rgb(var(--good) / 0);
+  }
+}
+
+@keyframes bottleneck-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgb(var(--bottleneck) / 0.7),
+      0 0 6px 0 rgb(var(--bottleneck) / 0.25);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgb(var(--bottleneck) / 0.9),
+      0 0 18px 2px rgb(var(--bottleneck) / 0.5);
+  }
+}
+
+@keyframes bottleneck-ring {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgb(var(--bottleneck) / 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgb(var(--bottleneck) / 0.2);
+  }
+}
+
+@keyframes conveyor-flow {
+  to {
+    background-position: 28px 0;
+  }
+}
+
+@layer utilities {
+  /* Small dot with a pulsing halo: the one blinking element (LIVE, healthy API). */
+  .live-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    background: rgb(var(--good));
+    animation: live-pulse 1.8s ease-out infinite;
+  }
+
+  /* Softly breathing halo around the current bottleneck (machine, KPI tile). */
+  .glow-bottleneck {
+    border-color: rgb(var(--bottleneck) / 0.8);
+    animation: bottleneck-breathe 2.6s ease-in-out infinite;
+  }
+  [data-theme='light'] .glow-bottleneck {
+    animation-name: bottleneck-ring;
+  }
+
+  /* Diagonal stripes that flow left to right, for conveyors and live progress bars. */
+  .conveyor-stripe {
+    background-color: rgb(var(--surface2));
+    background-image: repeating-linear-gradient(
+      -45deg,
+      rgb(var(--muted) / 0.45) 0 7px,
+      transparent 7px 14px
+    );
+    background-size: 28px 28px;
+    animation: conveyor-flow 1.2s linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot,
+  .glow-bottleneck,
+  .conveyor-stripe {
+    animation: none;
+    box-shadow: none;
+  }
+  /* Keep a static cue so the bottleneck is still identifiable without the glow. */
+  .glow-bottleneck {
+    border-color: rgb(var(--bottleneck));
+  }
+}

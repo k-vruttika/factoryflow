@@ -1,0 +1,33 @@
+import { useLocation } from 'react-router-dom';
+import { ChevronRight } from 'lucide-react';
+import { pages } from '../app/pages.js';
+
+function crumbsFor(pathname) {
+  if (pathname === '/dev/ui') return ['Dev', 'Design system'];
+  const page = pages.find((p) => p.path === pathname);
+  return page ? [page.title] : ['Not found'];
+}
+
+export default function Breadcrumb() {
+  const { pathname } = useLocation();
+  const trail = ['FactoryFlow', ...crumbsFor(pathname)];
+  return (
+    <nav aria-label="Breadcrumb" className="min-w-0">
+      <ol className="flex items-center gap-1 text-sm">
+        {trail.map((crumb, i) => {
+          const last = i === trail.length - 1;
+          return (
+            <li
+              key={crumb}
+              aria-current={last ? 'page' : undefined}
+              className={`flex items-center gap-1 ${last ? 'truncate font-medium' : 'hidden text-muted nav:flex'}`}
+            >
+              {crumb}
+              {!last && <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}

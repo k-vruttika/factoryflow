@@ -1,11 +1,10 @@
-import HealthStatus from './HealthStatus.jsx';
+import { RouterProvider } from 'react-router-dom';
+import Providers from './app/Providers.jsx';
 
-export default function App() {
+export default function App({ store, router }) {
   return (
-    <main className="page">
-      <h1>FactoryFlow</h1>
-      <p className="muted">Production-line digital twin</p>
-      <HealthStatus />
-    </main>
+    <Providers store={store}>
+      <RouterProvider router={router} />
+    </Providers>
   );
 }

@@ -19,6 +19,7 @@ export default defineConfig(({ mode }) => {
       watch: { usePolling: process.env.CHOKIDAR_USEPOLLING === 'true' },
     },
     test: {
+      server: { deps: { inline: ['@testing-library/jest-dom'] } },
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.js'],
     },
