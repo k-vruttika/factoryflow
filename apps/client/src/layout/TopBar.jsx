@@ -5,6 +5,7 @@ import { paletteToggled } from '../store/uiSlice.js';
 import Breadcrumb from './Breadcrumb.jsx';
 import HealthDot from './HealthDot.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
+import UserMenu from './UserMenu.jsx';
 import { shortcutLabel } from './shortcut.js';
 
 export default function TopBar() {
@@ -34,14 +35,7 @@ export default function TopBar() {
             <Bell className="h-5 w-5" aria-hidden="true" />
           </IconButton>
         </Tooltip>
-        {/* TODO(auth phase): real user, menu with profile and sign out. */}
-        <span
-          role="img"
-          aria-label="Signed-in user"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border bg-surface2 text-sm font-medium"
-        >
-          FF
-        </span>
+        <UserMenu />
       </div>
     </header>
   );

@@ -1,10 +1,12 @@
 import { useEffect } from 'react';
 import { Command } from 'cmdk';
-import { Code2, CornerDownLeft, Moon, Sun } from 'lucide-react';
+import { Code2, CornerDownLeft, MonitorSmartphone, Moon, Sun } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { pages } from '../app/pages.js';
-import { paletteToggled, selectPaletteOpen, selectTheme, themeChosen } from '../store/uiSlice.js';
+import { pagesFor } from '../app/pages.js';
+import { useCurrentUser } from '../auth/hooks.js';
+import { useChooseTheme } from '../lib/useChooseTheme.js';
+import { paletteToggled, selectPaletteOpen, selectTheme } from '../store/uiSlice.js';
 
 const itemClass =
   'flex cursor-pointer items-center gap-3 rounded px-3 py-2 text-sm data-[selected=true]:bg-surface2';
@@ -15,6 +17,8 @@ export default function CommandPalette() {
   const navigate = useNavigate();
   const open = useSelector(selectPaletteOpen);
   const theme = useSelector(selectTheme);
+  const user = useCurrentUser();
+  const chooseTheme = useChooseTheme();
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -54,7 +58,7 @@ export default function CommandPalette() {
           heading="Pages"
           className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-2xs [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted"
         >
-          {pages.map(({ id, path, title, icon: Icon, concept }) => (
+          {pagesFor(user?.role).map(({ id, path, title, icon: Icon, concept }) => (
             <Command.Item
               key={id}
               value={`${title} ${concept}`}
@@ -73,11 +77,19 @@ export default function CommandPalette() {
         >
           <Command.Item
             value={`Switch to ${nextTheme} theme`}
-            onSelect={run(() => dispatch(themeChosen(nextTheme)))}
+            onSelect={run(() => chooseTheme(nextTheme))}
             className={itemClass}
           >
             <ThemeIcon className="h-4 w-4 text-muted" aria-hidden="true" />
             <span>Switch to {nextTheme} theme</span>
+          </Command.Item>
+          <Command.Item
+            value="My sessions devices sign out"
+            onSelect={run(() => navigate('/account/sessions'))}
+            className={itemClass}
+          >
+            <MonitorSmartphone className="h-4 w-4 text-muted" aria-hidden="true" />
+            <span>My sessions</span>
           </Command.Item>
           <Command.Item
             value="Design system dev ui components"

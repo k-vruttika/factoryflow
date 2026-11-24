@@ -1,30 +1,31 @@
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { pages } from './app/pages.js';
-import { jsonResponse, renderApp } from './test/utils.jsx';
+import { apiError, jsonResponse, makeUser, mockApi, renderApp } from './test/utils.jsx';
 
-const healthy = { status: 'ok', db: 'connected', uptime: 5, version: '0.1.0' };
+const admin = makeUser('admin');
+const placeholderPages = pages.filter((p) => p.id !== 'admin-audit');
 
 beforeEach(() => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(() => jsonResponse(healthy)),
-  );
+  mockApi({}, { user: admin });
 });
 
-test('the sidebar links to all 12 pages', async () => {
+test('the sidebar links to all 12 pages for an admin', async () => {
   renderApp('/');
   const nav = await screen.findByRole('navigation', { name: 'Primary' });
   expect(within(nav).getAllByRole('link')).toHaveLength(12);
   expect(pages).toHaveLength(12);
 });
 
-test.each(pages)('$title route renders its placeholder', async ({ path, title, concept }) => {
-  renderApp(path);
-  expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
-  expect(screen.getByText(`Planned: ${concept}.`)).toBeInTheDocument();
-});
+test.each(placeholderPages)(
+  '$title route renders its placeholder',
+  async ({ path, title, concept }) => {
+    renderApp(path);
+    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+    expect(screen.getByText(`Planned: ${concept}.`)).toBeInTheDocument();
+  },
+);
 
 test('the design system page renders at /dev/ui in both themes', async () => {
   renderApp('/dev/ui');
@@ -46,11 +47,12 @@ test('the top bar shows a healthy API status', async () => {
 });
 
 test('the top bar shows a degraded API status on 503', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(() =>
-      jsonResponse({ status: 'degraded', db: 'disconnected', uptime: 5, version: '0.1.0' }, 503),
-    ),
+  mockApi(
+    {
+      'GET /health': () =>
+        jsonResponse({ status: 'degraded', db: 'disconnected', uptime: 5, version: '0.1.0' }, 503),
+    },
+    { user: admin },
   );
   renderApp('/');
   expect(
@@ -58,20 +60,17 @@ test('the top bar shows a degraded API status on 503', async () => {
   ).toBeInTheDocument();
 });
 
-test('the top bar shows unreachable when the request fails', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
-  );
+test('the top bar shows unreachable when the health request fails', async () => {
+  mockApi({ 'GET /health': () => apiError(502, 'INTERNAL_ERROR') }, { user: admin });
   renderApp('/');
   expect(await screen.findByRole('status', { name: 'API unreachable' })).toBeInTheDocument();
 });
 
 test('health requests go to /api/v1/health', async () => {
+  const api = mockApi({}, { user: admin });
   renderApp('/');
   await screen.findByRole('status', { name: 'API healthy, DB connected' });
-  const request = fetch.mock.calls[0][0];
-  expect(new URL(request.url ?? request).pathname).toBe('/api/v1/health');
+  expect(api.calls('GET /health')[0].url.pathname).toBe('/api/v1/health');
 });
 
 test('Ctrl+K opens the command palette and selecting a page navigates there', async () => {

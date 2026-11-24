@@ -1,6 +1,10 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
+
+// Pages are lazy chunks: the first test that opens one also pays for compiling it, which can
+// exceed the default 1 s findBy* wait on a busy machine. Real failures still fail, just later.
+configure({ asyncUtilTimeout: 3000 });
 import { mockSystemTheme } from './utils.jsx';
 
 // jsdom lacks these browser APIs (cmdk and Radix use them).
@@ -10,6 +14,10 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 Element.prototype.scrollIntoView ??= () => {};
+// Radix DropdownMenu uses pointer capture.
+Element.prototype.hasPointerCapture ??= () => false;
+Element.prototype.setPointerCapture ??= () => {};
+Element.prototype.releasePointerCapture ??= () => {};
 
 beforeEach(() => {
   window.localStorage.clear();

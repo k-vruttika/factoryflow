@@ -1,11 +1,15 @@
 import { NavLink } from 'react-router-dom';
 import { Factory } from 'lucide-react';
-import { pages } from '../app/pages.js';
+import { pagesFor } from '../app/pages.js';
+import { useCurrentUser } from '../auth/hooks.js';
 import { Tooltip } from '../components/ui';
 import { cn } from '../lib/cn.js';
 
 /** Icon sidebar at 760 px and up; below that it becomes a horizontal strip above the top bar. */
 export default function Sidebar() {
+  const user = useCurrentUser();
+  // Only the pages this role may open (SYNOPSIS 6.1); the routes are guarded too.
+  const visible = pagesFor(user?.role);
   return (
     <nav
       aria-label="Primary"
@@ -17,7 +21,7 @@ export default function Sidebar() {
       >
         <Factory className="h-5 w-5" />
       </span>
-      {pages.map(({ id, path, title, icon: Icon }) => (
+      {visible.map(({ id, path, title, icon: Icon }) => (
         <Tooltip key={id} content={title} side="right">
           <NavLink
             to={path}

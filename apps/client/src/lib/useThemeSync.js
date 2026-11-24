@@ -6,7 +6,7 @@ import { selectTheme, selectThemeSource, systemThemeChanged } from '../store/uiS
 /**
  * Keeps data-theme on <html> in step with the store, saves explicit choices to localStorage
  * and follows OS changes until the user has chosen.
- * TODO(later phase): also save the choice on the user profile (MongoDB).
+ * Saving on the user profile happens in useChooseTheme (signed-in users).
  */
 export function useThemeSync() {
   const dispatch = useDispatch();

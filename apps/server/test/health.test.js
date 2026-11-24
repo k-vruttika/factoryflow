@@ -1,20 +1,9 @@
 import request from 'supertest';
-import mongoose from 'mongoose';
-import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { healthResponseSchema } from '@factoryflow/shared';
-import { buildTestApp } from './helpers.js';
+import { buildTestApp, connectTestDb, disconnectTestDb } from './helpers.js';
 
-let replSet;
-
-beforeAll(async () => {
-  replSet = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
-  await mongoose.connect(replSet.getUri());
-});
-
-afterAll(async () => {
-  await mongoose.disconnect();
-  await replSet.stop();
-});
+beforeAll(connectTestDb);
+afterAll(disconnectTestDb);
 
 test('GET /api/v1/health reports a connected database', async () => {
   const res = await request(buildTestApp()).get('/api/v1/health');

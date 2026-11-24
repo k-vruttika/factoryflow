@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { ZodError } from 'zod';
 import { ERROR_CODES } from '@factoryflow/shared';
 import { AppError, notFound } from '../errors.js';
@@ -9,13 +10,27 @@ export function notFoundHandler(req, _res, next) {
 function normalise(err) {
   if (err instanceof AppError) return err;
   if (err instanceof ZodError) {
-    return new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'Request validation failed', err.issues);
+    const details = err.issues.map(({ path, message, code }) => ({ path, message, code }));
+    return new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'Request validation failed', details);
   }
   if (err?.type === 'entity.too.large') {
     return new AppError(413, ERROR_CODES.PAYLOAD_TOO_LARGE, 'Request body too large');
   }
   if (err?.type === 'entity.parse.failed') {
     return new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'Malformed JSON body');
+  }
+  // Unique index violation (e.g. duplicate email or plant code)
+  if (err?.code === 11000) {
+    const fields = Object.keys(err.keyPattern ?? err.keyValue ?? {});
+    return new AppError(
+      409,
+      ERROR_CODES.CONFLICT,
+      `A record with this ${fields.join(', ') || 'value'} already exists`,
+      { fields },
+    );
+  }
+  if (err instanceof mongoose.Error.CastError) {
+    return new AppError(400, ERROR_CODES.VALIDATION_ERROR, `Invalid value for ${err.path}`);
   }
   return new AppError(500, ERROR_CODES.INTERNAL_ERROR, 'Internal server error');
 }

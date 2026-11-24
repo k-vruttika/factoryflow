@@ -13,6 +13,12 @@ build/
 coverage/
 .vite/
 
+# end-to-end test output (npm run e2e)
+e2e-screenshots/
+test-results/
+playwright-report/
+blob-report/
+
 # logs
 *.log
 npm-debug.log*

@@ -375,7 +375,7 @@ export default function DevUi() {
           <div
             key={theme}
             data-theme={theme}
-            className="rounded-md border bg-bg p-4 text-text"
+            className="min-w-0 rounded-md border bg-bg p-4 text-text"
             aria-label={`${theme} theme preview`}
             role="group"
           >

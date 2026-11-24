@@ -19,7 +19,7 @@ const ariaSort = { asc: 'ascending', desc: 'descending' };
 
 /**
  * Sortable table with loading, empty and error states.
- * columns: [{ key, header, sortable?, accessor?(row), render?(row), align?: 'left'|'right', mono? }]
+ * columns: [{ key, header, sortable?, accessor?(row), render?(row), align?: 'left'|'right', mono?, nowrap? }]
  * Sorting is client-side and cycles ascending, descending, off. Server-driven sorting
  * (cursor pagination) comes with the first list endpoints.
  */
@@ -67,7 +67,9 @@ export function DataTable({
   }
 
   return (
-    <div className={cn('overflow-x-auto', className)}>
+    // `relative` keeps the absolutely positioned sr-only caption inside the scroll box; without it
+    // the caption escapes to the page and makes the whole page scroll sideways on phones.
+    <div className={cn('relative overflow-x-auto', className)}>
       <table className="w-full border-collapse text-sm" aria-busy={loading || undefined}>
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead>
@@ -128,6 +130,9 @@ export function DataTable({
                       'px-3 py-2.5',
                       column.align === 'right' && 'text-right tabular-nums',
                       column.mono && 'font-mono text-xs',
+                      // Data, IDs, timestamps and action buttons never wrap: the table scrolls instead.
+                      (column.mono || column.nowrap || column.align === 'right') &&
+                        'whitespace-nowrap',
                     )}
                   >
                     {column.render ? column.render(row) : row[column.key]}

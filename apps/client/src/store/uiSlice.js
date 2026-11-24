@@ -1,5 +1,6 @@
 import { createSlice } from '@reduxjs/toolkit';
-import { resolveInitialTheme } from '../lib/theme.js';
+import { isTheme, resolveInitialTheme } from '../lib/theme.js';
+import { credentialsReceived } from './authSlice.js';
 
 export function createInitialUiState() {
   return { ...resolveInitialTheme(), paletteOpen: false };
@@ -21,6 +22,16 @@ const uiSlice = createSlice({
     paletteToggled(state, action) {
       state.paletteOpen = action.payload ?? !state.paletteOpen;
     },
+  },
+  extraReducers: (builder) => {
+    // The theme saved on the profile follows the user across devices ('system' leaves it alone).
+    builder.addCase(credentialsReceived, (state, action) => {
+      const preference = action.payload.user?.themePreference;
+      if (isTheme(preference)) {
+        state.theme = preference;
+        state.source = 'user';
+      }
+    });
   },
 });
 

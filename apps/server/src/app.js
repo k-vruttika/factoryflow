@@ -1,14 +1,29 @@
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
 import { requestLogger } from './middleware/request-id.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
+import { createRateLimiters } from './middleware/rate-limit.js';
 import { healthRouter } from './routes/health.js';
+import { AUTH_MOUNT, createAuthRouter } from './routes/auth.js';
+import { USERS_MOUNT, createUsersRouter } from './routes/users.js';
+import { PLANTS_MOUNT, createPlantsRouter } from './routes/plants.js';
+import { createDocsRouter } from './routes/docs.js';
+import { buildOpenApiSpec } from './openapi.js';
+import { createMailer } from './services/mailer.js';
+import { version } from './version.js';
 
-/** Build the Express app. Takes validated config and a pino logger; does not touch the network. */
-export function createApp({ config, logger }) {
+export const API_PREFIX = '/api/v1';
+
+/**
+ * Build the Express app. Takes validated config and a pino logger; does not touch the network.
+ * `mailer` can be injected (tests capture invite and reset links this way).
+ */
+export function createApp({ config, logger, mailer = createMailer(config, logger) }) {
   const app = express();
   app.disable('x-powered-by');
+  if (config.TRUST_PROXY > 0) app.set('trust proxy', config.TRUST_PROXY);
 
   app.use(requestLogger(logger));
   app.use(helmet());
@@ -22,8 +37,18 @@ export function createApp({ config, logger }) {
     }),
   );
   app.use(express.json({ limit: config.BODY_LIMIT }));
+  app.use(cookieParser());
 
-  app.use('/api/v1', healthRouter);
+  const limiters = createRateLimiters(config);
+  app.use(API_PREFIX, limiters.api);
+  app.use(API_PREFIX, healthRouter);
+  app.use(
+    API_PREFIX,
+    createDocsRouter({ spec: buildOpenApiSpec({ version }), serveUi: config.API_DOCS }),
+  );
+  app.use(`${API_PREFIX}${AUTH_MOUNT}`, createAuthRouter({ config, mailer, limiters }));
+  app.use(`${API_PREFIX}${USERS_MOUNT}`, createUsersRouter({ config }));
+  app.use(`${API_PREFIX}${PLANTS_MOUNT}`, createPlantsRouter({ config }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

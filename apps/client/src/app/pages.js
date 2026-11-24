@@ -12,11 +12,15 @@ import {
   Wrench,
   Box,
 } from 'lucide-react';
+import { PERMISSIONS as P } from '@factoryflow/shared';
+import { canAccess } from '../auth/access.js';
 
-// The 12 pages from SYNOPSIS section 11.4. `load` is a dynamic import so each page is its own chunk.
+// The 12 pages from SYNOPSIS section 11.4. `permission` (any of, if an array) guards the route
+// and hides the link for roles without it. `load` is a dynamic import so each page is its own chunk.
 export const pages = [
   {
     id: 'command-center',
+    permission: P.VIEW_DASHBOARDS,
     path: '/',
     title: 'Command Center',
     icon: LayoutDashboard,
@@ -25,6 +29,7 @@ export const pages = [
   },
   {
     id: 'factory-3d',
+    permission: P.VIEW_DASHBOARDS,
     path: '/factory-3d',
     title: '3D Factory',
     icon: Box,
@@ -33,6 +38,7 @@ export const pages = [
   },
   {
     id: 'line-designer',
+    permission: P.DESIGN_LINES,
     path: '/line-designer',
     title: 'Line Designer',
     icon: PencilRuler,
@@ -41,6 +47,7 @@ export const pages = [
   },
   {
     id: 'simulation-runs',
+    permission: P.RUN_SIMULATIONS,
     path: '/simulation-runs',
     title: 'Simulation Runs',
     icon: Play,
@@ -49,6 +56,7 @@ export const pages = [
   },
   {
     id: 'bottleneck-intelligence',
+    permission: P.VIEW_DASHBOARDS,
     path: '/bottleneck-intelligence',
     title: 'Bottleneck Intelligence',
     icon: ScanSearch,
@@ -57,6 +65,7 @@ export const pages = [
   },
   {
     id: 'ai-analysis',
+    permission: P.VIEW_DASHBOARDS,
     path: '/ai-analysis',
     title: 'AI Analysis',
     icon: Bot,
@@ -65,6 +74,7 @@ export const pages = [
   },
   {
     id: 'orders-schedule',
+    permission: P.MANAGE_ORDERS,
     path: '/orders-schedule',
     title: 'Orders and Schedule',
     icon: CalendarRange,
@@ -73,6 +83,7 @@ export const pages = [
   },
   {
     id: 'inventory',
+    permission: P.MANAGE_ORDERS,
     path: '/inventory',
     title: 'Inventory',
     icon: Boxes,
@@ -81,6 +92,7 @@ export const pages = [
   },
   {
     id: 'oee-analytics',
+    permission: P.VIEW_DASHBOARDS,
     path: '/oee-analytics',
     title: 'OEE Analytics',
     icon: Gauge,
@@ -89,6 +101,7 @@ export const pages = [
   },
   {
     id: 'qc-station',
+    permission: P.RECORD_QC,
     path: '/qc-station',
     title: 'QC Station',
     icon: ShieldCheck,
@@ -97,6 +110,7 @@ export const pages = [
   },
   {
     id: 'maintenance',
+    permission: P.HANDLE_MAINTENANCE,
     path: '/maintenance',
     title: 'Maintenance',
     icon: Wrench,
@@ -105,12 +119,16 @@ export const pages = [
   },
   {
     id: 'admin-audit',
-    path: '/admin-audit',
+    permission: [P.MANAGE_USERS, P.VIEW_AUDIT],
+    path: '/admin',
     title: 'Admin and Audit',
     icon: Siren,
     concept: 'Users, roles, sessions, searchable audit log with diffs',
-    load: () => import('../pages/AdminAudit.jsx'),
+    // No `load`: /admin has nested routes (users, plants, audit), declared in routes.jsx.
   },
 ];
 
 export const getPage = (id) => pages.find((page) => page.id === id);
+
+/** Pages the role may open, in sidebar order. */
+export const pagesFor = (role) => pages.filter((page) => canAccess(role, page.permission));

@@ -48,7 +48,17 @@ Copy-Item apps/server/.env.example apps/server/.env
 Copy-Item apps/client/.env.example apps/client/.env   # optional
 ```
 
-Edit `apps/server/.env` and set `MONGODB_URI` to your Atlas connection string. Never commit `.env`.
+Edit `apps/server/.env`: set `MONGODB_URI` to your Atlas connection string and `JWT_ACCESS_SECRET` to a
+random string of 32+ characters (the `.env.example` placeholder works for development only). Never
+commit `.env`.
+
+Create the demo plant and one user per role (safe to re-run; it resets their passwords):
+
+```bash
+npm run seed
+```
+
+It prints the five emails and the dev password (`Factory@2026` unless `SEED_PASSWORD` is set).
 
 Start everything:
 
@@ -56,8 +66,12 @@ Start everything:
 npm run dev
 ```
 
-- Client: http://localhost:5173
+- Client: http://localhost:5173 (sign in with a seeded user)
 - API health: http://localhost:4000/api/v1/health
+- API docs (Swagger UI): http://localhost:4000/api/v1/docs
+
+In development, invite and password-reset emails are not sent: the link is printed in the server
+console (`[mail:console]`). Set `MAIL_TRANSPORT=smtp` and the `SMTP_*` variables to send real mail.
 
 ### Offline development with Docker (optional)
 
@@ -77,8 +91,26 @@ docker compose up --build
 | `npm test`       | All workspace tests (Jest, Vitest, node:test) |
 | `npm run format` | Prettier write                                |
 | `npm run check`  | Lint, then tests. Run this before every push  |
+| `npm run seed`   | Demo plant and one active user per role       |
+| `npm run e2e`    | Playwright browser tests (see below)          |
 
 Server tests use `mongodb-memory-server` in replica-set mode; the first run downloads a MongoDB binary.
+
+### Browser tests (Playwright)
+
+`npm run check` stays fast and has no browser tests. `npm run e2e` runs them in Chromium:
+
+```bash
+npx playwright install chromium   # once per machine
+docker compose up -d mongo        # the local MongoDB replica set
+npm run e2e
+```
+
+It starts its own API (port 4100) and client (port 5174), so it does not clash with `npm run dev`, and uses
+its own database `factoryflow_e2e` on the Docker Mongo, dropped and seeded fresh on every run (Atlas is never
+touched). Results: `npm run e2e:report`. Full-page screenshots of each main page (dark and light, desktop
+and 390 px phone) are saved to `e2e-screenshots/` (git-ignored) for visual review. Each phase adds e2e
+tests for its own checks.
 
 ## No CI: run `npm run check` before pushing
 

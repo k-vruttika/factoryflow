@@ -79,3 +79,138 @@ See README.md. In short: `npm install`, create `apps/server/.env` from `.env.exa
   attached to a second copy of vitest.
 - PWA, Framer Motion beyond the page fade, count-up numbers and dnd-kit are left to the phases that need them.
 - Not checked in a real browser by the agent: see the checklist in the phase report.
+
+## Phase 3 — Authentication and Users (module 13)
+
+**Built**
+
+- Shared (`packages/shared`): the five roles (`admin`, `plantManager`, `operator`, `qcInspector`,
+  `maintenanceTech`) and the section 6.1 permission matrix, defined once in `roles.js`. The server uses it in
+  `requireRole`; the client uses it for route guards, the sidebar and the command palette. Zod schemas for
+  auth, users, plants and cursor-paginated lists. Role names changed from snake_case to camelCase.
+- Models: `users` (unique email; `passwordHash` never selected by default; `status` is invited, active or
+  deactivated; `themePreference`), `plants`, `refreshTokens` (family, SHA-256 hash, expiry, revoked with
+  reason, TTL index), `invites` and `passwordResets` (hashed single-use tokens with expiry), and `auditLogs`
+  (actor, action, entity, before/after diff, request ID, IP; text index ready for Phase 10).
+- Auth (`/api/v1/auth`): login, logout, refresh, me (GET/PATCH), sessions (list, revoke one, revoke all
+  others), invite, invite lookup, accept invite, forgot password, reset password.
+  - Access token: HS256 JWT, 15 minutes by default, kept only in memory by the client.
+  - Refresh token: an opaque 256-bit random value in an `httpOnly`, `SameSite=Strict` cookie scoped to
+    `/api/v1/auth` (`Secure` in production). Only its hash is stored. Every refresh rotates it within the same
+    family (one family = one session). A rotated token presented again revokes the whole family, returns
+    `TOKEN_REUSED` and writes an `auth.refreshTokenReuse` audit entry. Two refreshes racing with the same token
+    cannot both win (conditional claim).
+  - `requireAuth` also checks that the user is active and the session is not revoked, and reads role and plant
+    from the database. Remote logout, deactivation and role changes therefore apply on the next request.
+  - Password reset signs out every session. Forgot-password always answers 202.
+  - bcrypt hashing (12 rounds by default). Unknown emails still pay one bcrypt compare (timing).
+- Middleware: `requireAuth`, `requireRole(...permissions)`, `plantScope` (sets `req.plantScope`) and
+  `validate` (shared Zod schemas for params, query and body, parsed into `req.valid`).
+- Plant scoping: the `plantScoped` Mongoose plugin adds `Model.scoped(req.plantScope)`, and every query on
+  plant-owned data goes through it. Non-admins are confined to their own plant: asking for another plant is a
+  403, or a 404 on `GET /plants/:id`. Admins are cross-plant.
+- Users and plants admin:
+  - `GET/PATCH/DELETE /users` (DELETE deactivates; it is a soft delete) with cursor pagination, `?sort=`,
+    `?q=` and role, status and plant filters.
+  - Plants CRUD. A plant that still has users cannot be deleted (409).
+  - Admins cannot change their own role or deactivate themselves.
+  - Every change writes an audit entry inside a transaction: `user.invite`, `user.reinvite`,
+    `user.activate`, `user.roleChange`, `user.deactivate`, `user.reactivate`, `user.update`,
+    `user.passwordReset`, `plant.create`, `plant.update`, `plant.delete`.
+- Rate limits (express-rate-limit, per IP): auth endpoints 20 per 15 minutes, refresh 120 per 15 minutes, the
+  whole API 600 per minute. All are configurable; a 429 uses the standard error shape with
+  `retryAfterSeconds`.
+- Mail: Nodemailer. `MAIL_TRANSPORT=console` (the default) logs the invite or reset link to the server
+  console; `smtp` sends real mail. A failed invite email does not fail the invite (`emailSent: false`).
+- Config: new env vars are validated at start-up (`JWT_ACCESS_SECRET`, token lifetimes as durations like
+  `15m`, rate limits, cookie, mail, `APP_URL`, `TRUST_PROXY`, `API_DOCS`). In production the server refuses the
+  placeholder secret and the console mailer.
+- OpenAPI 3.1 generated from the shared Zod schemas: `GET /api/v1/openapi.json`, with Swagger UI at
+  `/api/v1/docs` (off in production by default). A test fails if any route is not documented.
+- Seed: `npm run seed` (plain `node`, so it works on Windows and Ubuntu) upserts the plant "Bengaluru Plant 1"
+  (BLR-1, three shifts) and one active user per role. It is idempotent and prints the emails and password.
+- Client:
+  - Login, forgot-password, reset-password and accept-invite pages in an auth layout with the theme toggle.
+    Forms use React Hook Form with the shared Zod schemas.
+  - The RTK Query base query attaches the access token. On a 401 it refreshes once and retries. Concurrent
+    401s share a single refresh, which runs under a cross-tab Web Lock where the browser supports it.
+  - The session is restored from the cookie on load, with a skeleton splash meanwhile.
+  - Route guards: `RequireAuth` sends you to /login and back afterwards; `RequirePermission` shows a 403 page
+    inside the shell; `PublicOnly` sends signed-in users home.
+  - Role homes (section 11.5): admin → `/admin/users`, plant manager → `/`, operator → `/simulation-runs`,
+    QC inspector → `/qc-station`, maintenance tech → `/maintenance`.
+  - The sidebar and command palette list only the pages the role can open.
+  - Admin and Audit (`/admin`):
+    - Users tab: search, role and status filters, "Load more" cursor paging, invite, resend invite, edit
+      name/role/plant, and deactivate/reactivate with confirmation.
+    - Plants tab: create and edit (with shifts), delete.
+    - Audit log tab: a stub until Phase 10.
+    - Plant managers see only the audit tab.
+  - My sessions (`/account/sessions`): device, IP, sign-in and last-active times; log out one session or all
+    others.
+  - Avatar menu (Radix dropdown): name, role, email, My sessions, Log out.
+  - Theme: choosing a theme while signed in saves it on the profile (`PATCH /auth/me`), and a saved profile
+    theme is applied on sign-in.
+- Tests:
+  - Server, 75 tests (Jest + Supertest, one shared mongodb-memory-server replica set via `globalSetup`). They
+    cover the auth flows, refresh rotation and reuse detection (including the concurrent race), remote
+    logout, role guards for every role, plant scoping (a plant A user cannot read plant B), audit entries,
+    pagination, rate limiting, invite and reset single use and expiry, OpenAPI coverage and the seed.
+  - Client, 81 tests (Vitest + RTL with a route-matching fetch mock). They cover login and role homes, silent
+    refresh and single-flight, route guards, the avatar menu and logout, theme persistence, the invite and
+    reset pages, and the admin and sessions pages.
+  - Shared, 15 tests (`node:test`).
+
+- Playwright e2e (`npm run e2e`, Chromium only, kept out of `npm run check`):
+  - Starts its own API (port 4100) and Vite client (port 5174) through the Playwright `webServer` config.
+    The API command drops the `factoryflow_e2e` database on the local Docker Mongo, seeds it, and then
+    starts. The reset script refuses anything other than a local `*_e2e` database.
+  - 25 tests in `e2e/`:
+    - Phase 2: every sidebar page opens; the 404 page; theme toggle survives a reload; Ctrl+K "inv" Enter
+      goes to Inventory; `/dev/ui` modal, drawer and form errors; the 390 px top strip; no page scrolls
+      sideways at 390 px.
+    - Phase 3: each seeded role lands on its home; wrong password; operator blocked from admin; logout
+      and redirect; return-to-page after login; session survives a reload with correct cookie flags.
+    - Screenshots of 18 pages in dark and light, desktop (1440 px) and phone (390 px), saved to
+      `e2e-screenshots/` (git-ignored).
+  - Fixed after reviewing the screenshots:
+    - DataTable: the sr-only `<caption>` escaped the table's scroll box, so the users, plants and sessions
+      pages scrolled sideways on phones (up to 917 px wide on a 390 px screen). The wrapper is now
+      `relative`. Data cells (mono, no-wrap and action columns) no longer wrap.
+    - `/dev/ui` preview columns overflowed by 85 px on phones (a grid item's `min-width: auto`).
+    - The users search box collapsed to its icon on phones.
+    - On your own row in the users table, Edit was out of line with the other rows.
+  - `docker-compose.yml`: the `server` service now sets `JWT_ACCESS_SECRET` (dev placeholder), `APP_URL`
+    and `MAIL_TRANSPORT`. Without them it stopped starting in Phase 3.
+
+**How to run**
+
+1. Add the new variables to `apps/server/.env` (see `.env.example`). At minimum, set `JWT_ACCESS_SECRET`
+   (32+ characters).
+2. Run `npm run seed`. It prints five users: `admin@`, `manager@`, `operator@`, `qc@` and
+   `maintenance@factoryflow.local`, all with the password `Factory@2026`.
+3. Run `npm run dev` and sign in at http://localhost:5173. API docs: http://localhost:4000/api/v1/docs.
+4. Run `npm run check` before pushing.
+5. Browser tests: run `npx playwright install chromium` once, then `docker compose up -d mongo`, then
+   `npm run e2e`.
+
+**Known gaps**
+
+- Admins are cross-plant: they manage plants and users for the whole organisation. If admins should be
+  plant-bound too, `CROSS_PLANT_ROLES` in `packages/shared/src/roles.js` is the single switch.
+- The audit log UI (list, search, diffs) comes in Phase 10; entries are already being written.
+- Forgot-password does a database lookup and insert only for real accounts, so response time can still
+  differ slightly between known and unknown emails. The email itself is sent without awaiting.
+- Rate limits use the in-memory store, so counts are per process and reset on restart. A shared store (Mongo
+  or Redis) is needed before running more than one API instance. Set `TRUST_PROXY` behind a reverse proxy.
+- There is no account lockout beyond the IP rate limit, no MFA, and no "change password while signed in"
+  screen yet (use forgot password).
+- User-agent parsing on the sessions page is a simple heuristic.
+- `npm audit` reports moderate advisories in Jest 30's dev-only `glob` dependency. They are pre-existing and
+  not in the shipped app; the suggested fix downgrades Jest, so it is left as is.
+- The `schemas` chunk (Zod plus the shared schemas, about 23 kB gzipped) loads on the auth and admin pages.
+- E2E covers Chromium only and runs against the Vite dev server, not the production build. Invite and
+  reset links are covered by Jest/Vitest tests, not yet clicked through in the browser (they are only in
+  the server log).
+- E2E screenshots are for human review; there is no pixel comparison (visual regression) yet.
+- On phones the sidebar strip scrolls sideways; the clipped last icon is the only hint that there is more.

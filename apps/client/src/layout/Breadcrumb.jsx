@@ -2,8 +2,16 @@ import { useLocation } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { pages } from '../app/pages.js';
 
+const EXTRA = {
+  '/dev/ui': ['Dev', 'Design system'],
+  '/account/sessions': ['Account', 'My sessions'],
+  '/admin/users': ['Admin and Audit', 'Users'],
+  '/admin/plants': ['Admin and Audit', 'Plants'],
+  '/admin/audit': ['Admin and Audit', 'Audit log'],
+};
+
 function crumbsFor(pathname) {
-  if (pathname === '/dev/ui') return ['Dev', 'Design system'];
+  if (EXTRA[pathname]) return EXTRA[pathname];
   const page = pages.find((p) => p.path === pathname);
   return page ? [page.title] : ['Not found'];
 }

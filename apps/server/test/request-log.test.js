@@ -1,18 +1,16 @@
 import request from 'supertest';
-import { loadConfig } from '../src/config.js';
 import { createLogger } from '../src/logger.js';
 import { createApp } from '../src/app.js';
+import { captureMailer, testConfig } from './helpers.js';
 
 function buildLoggedApp() {
   const lines = [];
-  const config = loadConfig({
-    NODE_ENV: 'test',
-    MONGODB_URI: 'mongodb://localhost:27017/factoryflow-test',
-    LOG_LEVEL: 'info',
-    CORS_ORIGINS: 'http://localhost:5173',
-  });
+  const config = testConfig({ LOG_LEVEL: 'info' });
   const destination = { write: (chunk) => lines.push(JSON.parse(chunk)) };
-  return { app: createApp({ config, logger: createLogger(config, destination) }), lines };
+  return {
+    app: createApp({ config, logger: createLogger(config, destination), mailer: captureMailer() }),
+    lines,
+  };
 }
 
 test('each request produces exactly one log line with the agreed fields and no headers', async () => {
