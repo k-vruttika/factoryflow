@@ -11,11 +11,12 @@ import {
   Siren,
   Wrench,
   Box,
+  Package,
 } from 'lucide-react';
 import { PERMISSIONS as P } from '@factoryflow/shared';
 import { canAccess } from '../auth/access.js';
 
-// The 12 pages from SYNOPSIS section 11.4. `permission` (any of, if an array) guards the route
+// The 12 pages from SYNOPSIS section 11.4, plus Products (module 14). `permission` (any of, if an array) guards the route
 // and hides the link for roles without it. `load` is a dynamic import so each page is its own chunk.
 export const pages = [
   {
@@ -38,12 +39,22 @@ export const pages = [
   },
   {
     id: 'line-designer',
-    permission: P.DESIGN_LINES,
+    // Everyone may look; editing needs designLines (operators and others get a read-only view).
+    permission: P.VIEW_DASHBOARDS,
     path: '/line-designer',
     title: 'Line Designer',
     icon: PencilRuler,
     concept: 'Canvas with snap grid, palette of machines, presence avatars',
     load: () => import('../pages/LineDesigner.jsx'),
+  },
+  {
+    id: 'products',
+    permission: P.VIEW_DASHBOARDS,
+    path: '/products',
+    title: 'Products',
+    icon: Package,
+    concept: 'Liquid, solid and powder product profiles with QC limits',
+    load: () => import('../pages/products/ProductsList.jsx'),
   },
   {
     id: 'simulation-runs',

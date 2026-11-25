@@ -5,6 +5,9 @@ export * from './common.js';
 export * from './auth.js';
 export * from './users.js';
 export * from './plants.js';
+export * from './money.js';
+export * from './lines.js';
+export * from './products.js';
 
 /** Machine-readable error codes used in the API error shape. */
 export const ERROR_CODES = Object.freeze({
@@ -14,6 +17,7 @@ export const ERROR_CODES = Object.freeze({
   NOT_FOUND: 'NOT_FOUND',
   CONFLICT: 'CONFLICT',
   PAYLOAD_TOO_LARGE: 'PAYLOAD_TOO_LARGE',
+  UNSUPPORTED_MEDIA_TYPE: 'UNSUPPORTED_MEDIA_TYPE',
   RATE_LIMITED: 'RATE_LIMITED',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
   // Auth-specific (status 401 unless noted)

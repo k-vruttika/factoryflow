@@ -13,5 +13,12 @@ export { Drawer } from './Drawer.jsx';
 export { Tabs, TabsList, TabsTrigger, TabsContent } from './Tabs.jsx';
 export { ToastProvider, useToast } from './Toast.jsx';
 export { Tooltip, TooltipProvider } from './Tooltip.jsx';
-export { Form, FormField, TextField, TextareaField, SelectField } from './FormField.jsx';
+export {
+  CheckboxField,
+  Form,
+  FormField,
+  TextField,
+  TextareaField,
+  SelectField,
+} from './FormField.jsx';
 export { ButtonLink } from './ButtonLink.jsx';

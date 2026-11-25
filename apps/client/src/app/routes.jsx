@@ -20,6 +20,8 @@ const pageRoutes = pages
     return { id, path, element: guarded(permission, <Page />) };
   });
 
+const LineDesignerEditor = lazy(() => import('../pages/LineDesignerEditor.jsx'));
+const ProductForm = lazy(() => import('../pages/products/ProductForm.jsx'));
 const UsersAdmin = lazy(() => import('../pages/admin/UsersAdmin.jsx'));
 const PlantsAdmin = lazy(() => import('../pages/admin/PlantsAdmin.jsx'));
 const AuditLog = lazy(() => import('../pages/admin/AuditLog.jsx'));
@@ -90,6 +92,15 @@ export const routes = [
             errorElement: <RouteError />,
             children: [
               ...pageRoutes,
+              {
+                path: '/line-designer/:lineId',
+                element: guarded(P.VIEW_DASHBOARDS, <LineDesignerEditor />),
+              },
+              { path: '/products/new', element: guarded(P.DESIGN_LINES, <ProductForm />) },
+              {
+                path: '/products/:productId',
+                element: guarded(P.VIEW_DASHBOARDS, <ProductForm />),
+              },
               {
                 id: 'admin-audit',
                 path: '/admin',

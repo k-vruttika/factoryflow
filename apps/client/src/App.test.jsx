@@ -5,17 +5,19 @@ import { pages } from './app/pages.js';
 import { apiError, jsonResponse, makeUser, mockApi, renderApp } from './test/utils.jsx';
 
 const admin = makeUser('admin');
-const placeholderPages = pages.filter((p) => p.id !== 'admin-audit');
+// Built pages have their own tests; the rest are still placeholders.
+const BUILT = ['admin-audit', 'line-designer', 'products'];
+const placeholderPages = pages.filter((p) => !BUILT.includes(p.id));
 
 beforeEach(() => {
   mockApi({}, { user: admin });
 });
 
-test('the sidebar links to all 12 pages for an admin', async () => {
+test('the sidebar links to all 13 pages for an admin', async () => {
   renderApp('/');
   const nav = await screen.findByRole('navigation', { name: 'Primary' });
-  expect(within(nav).getAllByRole('link')).toHaveLength(12);
-  expect(pages).toHaveLength(12);
+  expect(within(nav).getAllByRole('link')).toHaveLength(13);
+  expect(pages).toHaveLength(13);
 });
 
 test.each(placeholderPages)(

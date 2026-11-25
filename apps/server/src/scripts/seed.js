@@ -29,7 +29,7 @@ if (config.NODE_ENV === 'production' && process.env.SEED_ALLOW_PRODUCTION !== 't
 try {
   await mongoose.connect(config.MONGODB_URI, { serverSelectionTimeoutMS: 10_000 });
   await mongoose.connection.syncIndexes();
-  const { plant, users, password } = await seedDatabase(config, {
+  const { plant, users, password, line, products } = await seedDatabase(config, {
     password: process.env.SEED_PASSWORD || undefined,
   });
 
@@ -37,6 +37,9 @@ try {
   console.log(`\nSeeded plant: ${plant.name} (${plant.code}, id ${plant.id})\n`);
   console.log('Users (all active):');
   for (const u of users) console.log(`  ${u.roleLabel.padEnd(width)}  ${u.email}`);
+  console.log(`\nLine: ${line.name} (${line.machines} machines, id ${line.id})`);
+  console.log('Products:');
+  for (const p of products) console.log(`  ${p.type.padEnd(6)}  ${p.sku.padEnd(8)}  ${p.name}`);
   console.log(`\nDev password for every seeded user: ${password}\n`);
 } catch (err) {
   console.error(`Seeding failed: ${err.message}`);

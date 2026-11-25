@@ -1,4 +1,4 @@
-// Full-page screenshots of each main page: dark and light, desktop and phone width.
+// Full-page screenshots of each main page: dark and light, at desktop width (desktop-only app).
 // Saved to e2e-screenshots/ (git-ignored) for visual review; nothing is compared automatically.
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -30,7 +30,6 @@ const SIGNED_IN = [
 ];
 const VIEWPORTS = {
   desktop: { width: 1440, height: 900 },
-  phone: { width: 390, height: 844 },
 };
 
 async function shoot(page, name, url, theme, size) {

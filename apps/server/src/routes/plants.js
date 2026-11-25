@@ -11,7 +11,7 @@ import { conflict, notFound } from '../errors.js';
 import { containsRegex, paginate } from '../lib/pagination.js';
 import { plantScope, requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { Plant, User, toPlantDto } from '../models/index.js';
+import { Line, Plant, Product, User, toPlantDto } from '../models/index.js';
 import { diff, writeAudit } from '../services/audit.js';
 
 export const PLANTS_MOUNT = '/plants';
@@ -112,7 +112,17 @@ export function createPlantsRouter({ config }) {
         users,
       });
     }
-    // TODO(Phase 4+): also refuse while lines, orders or other plant-owned data exist.
+    const [lines, products] = await Promise.all([
+      Line.countDocuments({ plantId: plant._id }),
+      Product.countDocuments({ plantId: plant._id }),
+    ]);
+    if (lines + products > 0) {
+      throw conflict(`Delete the ${lines} line(s) and ${products} product(s) of this plant first`, {
+        lines,
+        products,
+      });
+    }
+    // TODO(Phase 10+): also refuse while orders or other plant-owned data exist.
     await mongoose.connection.transaction(async (session) => {
       await Plant.deleteOne({ _id: plant._id }, { session });
       await writeAudit(

@@ -12,6 +12,14 @@ const EXTRA = {
 
 function crumbsFor(pathname) {
   if (EXTRA[pathname]) return EXTRA[pathname];
+  if (pathname === '/products/new') return ['Products', 'New product'];
+  // Detail pages under a sidebar page: /line-designer/:lineId, /products/:productId
+  const [, first, detail] = pathname.split('/');
+  if (detail) {
+    const parent = pages.find((p) => p.path === `/${first}`);
+    const labels = { 'line-designer': 'Line', products: 'Product' };
+    if (parent && labels[first]) return [parent.title, labels[first]];
+  }
   const page = pages.find((p) => p.path === pathname);
   return page ? [page.title] : ['Not found'];
 }

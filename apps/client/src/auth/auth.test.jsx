@@ -165,7 +165,7 @@ describe('route guards by permission', () => {
     expect(labels).toContain('QC Station');
     expect(labels).toContain('Command Center');
     expect(labels).not.toContain('Admin and Audit');
-    expect(labels).not.toContain('Line Designer');
+    expect(labels).toContain('Line Designer'); // read-only for this role
     expect(labels).not.toContain('Maintenance');
   });
 
@@ -182,9 +182,19 @@ describe('route guards by permission', () => {
     ).toEqual(['Audit log']);
   });
 
-  test('a maintenance tech is refused the line designer', async () => {
-    mockApi({}, { user: makeUser('maintenanceTech') });
+  test('a maintenance tech can open the lines list but not create products', async () => {
+    mockApi(
+      { 'GET /lines': { data: [], nextCursor: null } },
+      { user: makeUser('maintenanceTech') },
+    );
     renderApp('/line-designer');
+    expect(await screen.findByRole('heading', { name: 'Line Designer' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New line' })).toBeNull();
+  });
+
+  test('only editors can open the new-product form', async () => {
+    mockApi({}, { user: makeUser('operator') });
+    renderApp('/products/new');
     expect(await screen.findByRole('heading', { name: 'No access' })).toBeInTheDocument();
   });
 });

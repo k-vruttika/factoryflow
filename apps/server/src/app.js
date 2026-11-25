@@ -9,6 +9,9 @@ import { healthRouter } from './routes/health.js';
 import { AUTH_MOUNT, createAuthRouter } from './routes/auth.js';
 import { USERS_MOUNT, createUsersRouter } from './routes/users.js';
 import { PLANTS_MOUNT, createPlantsRouter } from './routes/plants.js';
+import { LINES_MOUNT, createLinesRouter } from './routes/lines.js';
+import { MACHINES_MOUNT, createMachinesRouter } from './routes/machines.js';
+import { PRODUCTS_MOUNT, createProductsRouter } from './routes/products.js';
 import { createDocsRouter } from './routes/docs.js';
 import { buildOpenApiSpec } from './openapi.js';
 import { createMailer } from './services/mailer.js';
@@ -49,6 +52,9 @@ export function createApp({ config, logger, mailer = createMailer(config, logger
   app.use(`${API_PREFIX}${AUTH_MOUNT}`, createAuthRouter({ config, mailer, limiters }));
   app.use(`${API_PREFIX}${USERS_MOUNT}`, createUsersRouter({ config }));
   app.use(`${API_PREFIX}${PLANTS_MOUNT}`, createPlantsRouter({ config }));
+  app.use(`${API_PREFIX}${LINES_MOUNT}`, createLinesRouter({ config }));
+  app.use(`${API_PREFIX}${MACHINES_MOUNT}`, createMachinesRouter({ config }));
+  app.use(`${API_PREFIX}${PRODUCTS_MOUNT}`, createProductsRouter({ config }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

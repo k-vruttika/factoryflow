@@ -214,3 +214,147 @@ See README.md. In short: `npm install`, create `apps/server/.env` from `.env.exa
   the server log).
 - E2E screenshots are for human review; there is no pixel comparison (visual regression) yet.
 - On phones the sidebar strip scrolls sideways; the clipped last icon is the only hint that there is more.
+
+## Phase 4 — Plant and Line Designer (module 01) and Product Profiles (module 14)
+
+**Built**
+
+- Shared (`packages/shared`):
+  - `lines.js`: machine types, cycle-time distributions (fixed, normal, triangular, uniform,
+    exponential; seconds per unit), the machine schema, and the line design schema with its
+    structural rules (`designIssues`). Each node feeds at most one next step, there are no
+    loops, nodes and machines/buffers match, and codes are unique. Also `orderFlow`, the CSV
+    import columns and the response schemas.
+  - `products.js`: a discriminated union per type (liquid, solid, powder). Each type has its own
+    containers, fill fields and QC limits (SYNOPSIS 9.5), and the fill target must sit inside
+    the QC limits.
+  - `money.js`: rupees ↔ integer paise without float errors, and `formatInr`.
+  - New error code `UNSUPPORTED_MEDIA_TYPE` (415).
+- Models:
+  - `lines`: plantId, name (unique per plant), description, `layout { nodes[], edges[] }`,
+    `buffers[]`, `version`, `updatedBy`. A node's id is its machine's `_id` (or its buffer's id).
+  - `machines`: plantId, lineId, code (M01…, unique per line), type, speed (units/min),
+    `cycleTime`, `mtbfMin`, `mttrMin`, `changeover { sameTypeMin, crossTypeMin }` and
+    `rejectRate` (a fraction). It has the compound index (lineId, type).
+  - `products`: a base schema plus three Mongoose discriminators (key `type`), price in paise,
+    and the image stored in GridFS (bucket `productImages`).
+- API (all plant-scoped, Zod-validated, audited and documented in OpenAPI). Reading needs
+  `viewDashboards`; changing needs `designLines` (admin, plant manager).
+  - `GET/POST /lines`, `GET/PUT/DELETE /lines/:id`. `PUT` saves the whole design and needs the
+    `version` it started from. A stale save writes nothing and returns 409 with the current line
+    in `error.details.current`. Every line change goes through one service (`commitLine`). It
+    validates the design and syncs the machines inside one transaction with a conditional
+    version bump, so two racing saves cannot both win.
+  - `POST /lines/:id/import` (body `text/csv`): `mode=validate` returns a per-row report
+    (create / update / error, with column and message); `mode=commit&version=N` saves only when
+    every row is valid. New codes are chained after the end of the flow.
+  - `GET/POST /machines`, `GET/PATCH/DELETE /machines/:id`: single-machine changes. Each one bumps
+    the line version, so an open designer gets a conflict instead of overwriting it. Deleting a
+    machine reconnects its neighbours.
+  - `GET/POST /products`, `GET/PUT/DELETE /products/:id`, `GET/PUT/DELETE /products/:id/image`.
+    The type cannot change. Images are PNG, JPEG or WebP up to 2 MB, and the bytes must match
+    the content type (no SVG). Downloads send an ETag.
+  - Deleting a plant is refused while it still has lines or products.
+- Seed: `npm run seed` also creates **Line A** (Rinser → Filler → accumulation buffer → Labeller
+  → QC Inspection → Packer) if it is missing, and upserts one product of each type: Mango Juice
+  500 ml, Butter Biscuits 12-pack and Detergent Powder 1 kg. A Line A that already exists is
+  left as it is.
+- Client:
+  - **Line Designer** (`/line-designer`): a list of lines with their machines in flow order,
+    count, version and last edit (time and person), plus search, new line and delete.
+  - **Designer** (`/line-designer/:lineId`):
+    - Palette of eight machine types and a buffer: drag onto the canvas or click to add.
+    - dnd-kit canvas with a 20 px snap grid.
+    - Connect nodes with the arrow on a node (shown on hover or selection), the "Feeds into"
+      select, or "Connect left to right".
+    - The inspector edits every machine parameter and shows inline errors from the shared
+      schema.
+    - Undo and redo, with buttons and Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z. Typing in one field is one
+      undo step. Delete removes the selected node.
+    - Debounced autosave (1 s). The indicator shows Saved, Unsaved changes, Saving…, "Not saved:
+      fix the design", Save failed (Retry), or Conflict. The browser warns before you leave
+      with unsaved edits.
+    - On a 409, a dialog offers **Merge my changes** (a three-way merge by id; where both sides
+      changed the same item, yours wins; clashing connections and duplicate codes are repaired
+      and listed; the merge saves at once) or **Reload their version**.
+    - CSV import dialog with a template download and the per-row report.
+    - Roles without `designLines` (operator, QC inspector, maintenance tech) get a read-only
+      view: no palette, inspector disabled, no saves. The sidebar now shows Line Designer to
+      every role.
+  - **Products** (`/products`, new sidebar entry):
+    - Table with image thumbnails, search (name or SKU), type and container filters, and price
+      in rupees.
+    - Create/edit form whose fields change with the type (radio cards). Price is entered in
+      rupees and sent as paise. The image is chosen in the form and uploaded on save.
+    - Read-only for roles without `designLines`.
+  - The breadcrumb knows the nested designer and product routes.
+- Tests:
+  - Server, 120 (Jest + Supertest). Lines: 409 on a stale save, a racing save, design
+    validation, code swaps, a machine id taken from another line, the machine routes and
+    roles. CSV parser and import report: validate, commit, stale version, header errors, 415.
+    Products: discriminator validation at model and API level, CRUD, SKU uniqueness per plant,
+    the GridFS image lifecycle and rejected uploads. Plant scoping on every new route. OpenAPI
+    covers every route. The seed is checked too.
+  - Client, 106 (Vitest + RTL). The undo/redo reducer (edits, history, coalescing, cap), the
+    three-way merge, and the designer page: read-only for operators, autosave PUT with the
+    version, Ctrl+Z, inspector connect, invalid value blocks saving, conflict reload and
+    merge. Also the lines list, the product list, and the product form (fields switch by type,
+    price sent in paise).
+  - Shared, 23 (`node:test`).
+- E2E: per the change of plan, no new Phase 4 specs and no Phase 4 screenshots. The existing
+  suite was updated: the sidebar test includes Products; the two 390 px tests and the phone
+  screenshots were removed (the app now targets desktop, 1280 px and wider).
+- Checked in a real browser (Chromium, 1440 px) with a throwaway script that was deleted
+  afterwards:
+  - Built a 5-machine line by dragging from the palette, connected it, moved a node (snaps to
+    the grid), and it survived a reload.
+  - Two signed-in contexts edited one line: the second got the conflict dialog, and Merge kept
+    both changes.
+  - The operator view is read-only.
+  - It found two bugs, both fixed: drag attributes marked nodes `aria-disabled` while
+    connecting or read-only, and the merged design waited for the debounce while showing
+    "Saved".
+- The "what to check in the browser" list was then run against the seeded dev data with a
+  second throwaway script (1440 px, a screenshot per step, deleted afterwards). All checks
+  pass:
+  1. Line A: add a machine, change its speed, Ctrl+Z / Ctrl+Y, Saved, and it survives a reload.
+  2. Typing `abc` into a speed field shows "Enter a number" and sends no save.
+  3. One product of each type: created with an image and price 120.5 (₹120.50, 12050 paise),
+     edited, then deleted.
+  4. CSV import: the broken row is reported per column and Import stays disabled; the fixed
+     file imports 3 chained machines.
+  5. Operator and QC inspector: the designer and products are view-only, and
+     `/products/new` is refused.
+  6. Swagger lists the Lines, Machines and Products tags.
+
+  It found one bug, fixed: every `Modal` was centred only by its pop-in animation, so once the
+  150 ms animation ended the dialog moved off-centre (its top-left at the screen centre). This
+  dated from Phase 2. The resting state now has its own translate.
+
+**How to run**
+
+1. `npm install` (adds `@dnd-kit/core`).
+2. `npm run seed` creates Line A and the three products (it is safe to re-run).
+3. `npm run dev`, sign in as `manager@factoryflow.local` / `Factory@2026`, and open Line
+   Designer or Products. API docs: http://localhost:4000/api/v1/docs (tags Lines, Machines,
+   Products).
+4. `npm run check`; `docker compose up -d mongo` then `npm run e2e`.
+
+**Known gaps**
+
+- Desktop only (1280 px+). Smaller screens get the same layout; the designer is not adapted.
+- Presence of co-editors (avatars, `layout:locked`) is a TODO for Phase 6 (Socket.IO). Until
+  then, conflicts are caught on save (409) and resolved by merge or reload.
+- Autosave waits 1 s after the last edit. Edits made less than a second before closing or
+  reloading the tab are caught by the browser's "leave page?" prompt, not saved silently.
+- Undo history is per browser tab and is cleared on reload, merge, reload-theirs and import.
+- A merge keeps your version of any item both sides changed; there is no field-level diff UI.
+- Lines are serial flows (one in, one out per node); parallel branches would need a later
+  schema change.
+- Deleting a line or product does not yet check for scenarios, runs or orders that reference
+  it (TODOs name Phases 5 and 10). Deleting a machine does not check work orders (Phase 11).
+- Product permissions reuse `designLines` (admin, plant manager); there is no separate
+  product permission in the SYNOPSIS 6.1 matrix.
+- `GET /products/:id/image` needs the bearer token, so the client fetches images as blobs.
+  Thumbnails are not resized on the server.
+- Long buffer names are truncated on the canvas (the full name is in the inspector).

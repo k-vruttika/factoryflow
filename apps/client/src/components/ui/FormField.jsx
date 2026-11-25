@@ -139,3 +139,32 @@ export function SelectField({ name, label, hint, required, options, placeholder,
     </RegisteredField>
   );
 }
+
+/** Checkbox registered with the surrounding <Form>; the label sits to the right. */
+export function CheckboxField({ name, label, hint, ...props }) {
+  const { register } = useFormContext();
+  const id = useId();
+  const hintId = hint ? `${id}-hint` : undefined;
+  return (
+    <div className="flex items-start gap-2">
+      <input
+        id={id}
+        type="checkbox"
+        aria-describedby={hintId}
+        className="mt-0.5 h-4 w-4 shrink-0 accent-[rgb(var(--text))] disabled:opacity-50"
+        {...register(name)}
+        {...props}
+      />
+      <div>
+        <label htmlFor={id} className="text-sm">
+          {label}
+        </label>
+        {hint && (
+          <p id={hintId} className="text-2xs text-muted">
+            {hint}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

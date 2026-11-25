@@ -28,3 +28,9 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Line Designer snap grid: one dot every 20 px (GRID in features/line-designer/model.js). */
+.designer-grid {
+  background-image: radial-gradient(circle, rgb(var(--border)) 1.2px, transparent 1.4px);
+  background-size: 20px 20px;
+}

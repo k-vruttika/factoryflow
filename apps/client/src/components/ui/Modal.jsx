@@ -13,7 +13,7 @@ export function Modal({ open, onOpenChange, title, description, footer, classNam
         <Dialog.Overlay className={overlayClass} />
         <Dialog.Content
           className={cn(
-            'fixed left-1/2 top-1/2 z-50 flex max-h-[85vh] w-[calc(100vw-2rem)] max-w-lg animate-pop-in flex-col rounded-md border bg-surface',
+            'fixed left-1/2 top-1/2 z-50 flex -translate-x-1/2 -translate-y-1/2 max-h-[85vh] w-[calc(100vw-2rem)] max-w-lg animate-pop-in flex-col rounded-md border bg-surface',
             className,
           )}
         >

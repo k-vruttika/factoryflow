@@ -16,8 +16,6 @@ Project: MCA, RV College of Engineering, Bengaluru. Course: Full Stack Applicati
 | `packages/sim-engine` | Pure JS discrete-event simulation                       |
 | `docs/`               | `PROGRESS.md` and results (`SYNOPSIS.md` is local only) |
 
-Rules for contributors and coding agents are in [AGENTS.md](AGENTS.md).
-
 ## Prerequisites
 
 - Node.js 20 or newer (`.nvmrc` pins 20; with nvm: `nvm use`)
