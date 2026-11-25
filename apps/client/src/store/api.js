@@ -8,7 +8,7 @@ export { API_PREFIX, errorMessage } from './baseQuery.js';
 export const baseApi = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithReauth,
-  tagTypes: ['Users', 'Plants', 'Sessions', 'Lines', 'Products'],
+  tagTypes: ['Users', 'Plants', 'Sessions', 'Lines', 'Products', 'Scenarios', 'Simulations'],
   endpoints: (build) => ({
     // 503 means the API is up but degraded; its body still describes the problem.
     getHealth: build.query({

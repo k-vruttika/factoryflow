@@ -8,6 +8,7 @@ export * from './plants.js';
 export * from './money.js';
 export * from './lines.js';
 export * from './products.js';
+export * from './simulations.js';
 
 /** Machine-readable error codes used in the API error shape. */
 export const ERROR_CODES = Object.freeze({
@@ -20,6 +21,7 @@ export const ERROR_CODES = Object.freeze({
   UNSUPPORTED_MEDIA_TYPE: 'UNSUPPORTED_MEDIA_TYPE',
   RATE_LIMITED: 'RATE_LIMITED',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE', // 503: e.g. the job queue is not running
   // Auth-specific (status 401 unless noted)
   INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
   TOKEN_EXPIRED: 'TOKEN_EXPIRED',
@@ -46,6 +48,8 @@ export const errorResponseSchema = z.object({
 export const healthResponseSchema = z.object({
   status: z.enum(['ok', 'degraded']),
   db: z.enum(['connected', 'disconnected']),
+  /** Simulation job queue: running, stopped, or api-only (this instance only queues). */
+  jobs: z.enum(['running', 'stopped', 'api-only']).optional(),
   uptime: z.number(),
   version: z.string(),
 });

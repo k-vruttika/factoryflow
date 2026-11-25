@@ -6,7 +6,7 @@ import { apiError, jsonResponse, makeUser, mockApi, renderApp } from './test/uti
 
 const admin = makeUser('admin');
 // Built pages have their own tests; the rest are still placeholders.
-const BUILT = ['admin-audit', 'line-designer', 'products'];
+const BUILT = ['admin-audit', 'line-designer', 'products', 'simulation-runs'];
 const placeholderPages = pages.filter((p) => !BUILT.includes(p.id));
 
 beforeEach(() => {

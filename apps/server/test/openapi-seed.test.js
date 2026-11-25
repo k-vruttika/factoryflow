@@ -7,9 +7,11 @@ import { createPlantsRouter, PLANTS_MOUNT } from '../src/routes/plants.js';
 import { createLinesRouter, LINES_MOUNT } from '../src/routes/lines.js';
 import { createMachinesRouter, MACHINES_MOUNT } from '../src/routes/machines.js';
 import { createProductsRouter, PRODUCTS_MOUNT } from '../src/routes/products.js';
+import { createScenariosRouter, SCENARIOS_MOUNT } from '../src/routes/scenarios.js';
+import { createSimulationsRouter, SIMULATIONS_MOUNT } from '../src/routes/simulations.js';
 import { healthRouter } from '../src/routes/health.js';
 import { createRateLimiters } from '../src/middleware/rate-limit.js';
-import { Line, Machine, Plant, Product, User } from '../src/models/index.js';
+import { Line, Machine, Plant, Product, Scenario, User } from '../src/models/index.js';
 import { DEFAULT_SEED_PASSWORD, seedDatabase } from '../src/seed.js';
 import {
   buildTestContext,
@@ -44,6 +46,8 @@ describe('OpenAPI', () => {
       ...routesOf(createLinesRouter(deps), LINES_MOUNT),
       ...routesOf(createMachinesRouter(deps), MACHINES_MOUNT),
       ...routesOf(createProductsRouter(deps), PRODUCTS_MOUNT),
+      ...routesOf(createScenariosRouter(deps), SCENARIOS_MOUNT),
+      ...routesOf(createSimulationsRouter(deps), SIMULATIONS_MOUNT),
     ];
     const res = await request(app).get('/api/v1/openapi.json');
     expect(res.status).toBe(200);
@@ -55,7 +59,7 @@ describe('OpenAPI', () => {
     );
     const missing = routes.filter((r) => !documented.has(r));
     expect(missing).toEqual([]);
-    expect(routes.length).toBeGreaterThan(40);
+    expect(routes.length).toBeGreaterThan(50);
   });
 
   test('Swagger UI is served in development', async () => {
@@ -108,6 +112,28 @@ describe('seed', () => {
     await seedDatabase(config);
     expect((await Line.findById(line.id).lean()).description).toBe('edited');
     expect(await Product.countDocuments()).toBe(3);
+  });
+
+  test('creates the Line A baseline scenario once, from the line', async () => {
+    const { scenario, line } = await seedDatabase(config);
+    const again = await seedDatabase(config);
+    expect(again.scenario.id).toBe(scenario.id);
+    expect(await Scenario.countDocuments()).toBe(1);
+    const stored = await Scenario.findById(scenario.id).lean();
+    expect(stored.name).toBe('Line A baseline');
+    expect(String(stored.lineId)).toBe(line.id);
+    expect(stored.config.stations.map((s) => [s.code, s.bufferCapacity])).toEqual([
+      ['M01', 2],
+      ['M02', 2],
+      ['M03', 60],
+      ['M04', 2],
+      ['M05', 2],
+    ]);
+    expect(stored.config.rework).toHaveLength(1);
+    expect(stored.config.batches[0]).toMatchObject({
+      name: 'Mango Juice 500 ml',
+      productType: 'liquid',
+    });
   });
 
   test('refuses a password that breaks the policy', async () => {

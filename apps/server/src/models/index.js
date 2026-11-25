@@ -7,3 +7,6 @@ export { AuditLog } from './AuditLog.js';
 export { Line, plainBuffers, plainLayout, toLineDto, toLineSummaryDto } from './Line.js';
 export { Machine, machineFields, toMachineDto } from './Machine.js';
 export { Product, PRODUCT_MODELS, productFields, toProductDto } from './Product.js';
+export { Scenario, SCENARIO_HISTORY_LIMIT, toScenarioDto } from './Scenario.js';
+export { SimulationRun, jobKeyOf, toRunDto } from './SimulationRun.js';
+export { RunEvent, toRunEventDto } from './RunEvent.js';

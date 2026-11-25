@@ -22,6 +22,10 @@ const pageRoutes = pages
 
 const LineDesignerEditor = lazy(() => import('../pages/LineDesignerEditor.jsx'));
 const ProductForm = lazy(() => import('../pages/products/ProductForm.jsx'));
+const RunDetail = lazy(() => import('../pages/simulations/RunDetail.jsx'));
+const CompareRuns = lazy(() => import('../pages/simulations/CompareRuns.jsx'));
+const Scenarios = lazy(() => import('../pages/simulations/Scenarios.jsx'));
+const ScenarioEditor = lazy(() => import('../pages/simulations/ScenarioEditor.jsx'));
 const UsersAdmin = lazy(() => import('../pages/admin/UsersAdmin.jsx'));
 const PlantsAdmin = lazy(() => import('../pages/admin/PlantsAdmin.jsx'));
 const AuditLog = lazy(() => import('../pages/admin/AuditLog.jsx'));
@@ -97,6 +101,22 @@ export const routes = [
                 element: guarded(P.VIEW_DASHBOARDS, <LineDesignerEditor />),
               },
               { path: '/products/new', element: guarded(P.DESIGN_LINES, <ProductForm />) },
+              {
+                path: '/simulation-runs/runs/:runId',
+                element: guarded(P.RUN_SIMULATIONS, <RunDetail />),
+              },
+              {
+                path: '/simulation-runs/compare',
+                element: guarded(P.RUN_SIMULATIONS, <CompareRuns />),
+              },
+              {
+                path: '/simulation-runs/scenarios',
+                element: guarded(P.RUN_SIMULATIONS, <Scenarios />),
+              },
+              {
+                path: '/simulation-runs/scenarios/:scenarioId',
+                element: guarded(P.RUN_SIMULATIONS, <ScenarioEditor />),
+              },
               {
                 path: '/products/:productId',
                 element: guarded(P.VIEW_DASHBOARDS, <ProductForm />),

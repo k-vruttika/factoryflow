@@ -18,6 +18,10 @@
     "globalTeardown": "<rootDir>/test/global-teardown.js"
   },
   "dependencies": {
+    "@agendajs/mongo-backend": "^4.0.5",
+    "@factoryflow/shared": "*",
+    "@factoryflow/sim-engine": "*",
+    "agenda": "^6.2.8",
     "bcrypt": "^6.0.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",

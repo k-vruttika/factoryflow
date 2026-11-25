@@ -6,6 +6,7 @@ import { ConfigError, loadConfig } from './config.js';
 import { createLogger } from './logger.js';
 import { connectWithRetry } from './db.js';
 import { createApp } from './app.js';
+import { createJobQueue } from './jobs/queue.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(here, '..', '.env'), quiet: true });
@@ -21,7 +22,8 @@ try {
 }
 
 const logger = createLogger(config);
-const app = createApp({ config, logger });
+const jobs = createJobQueue({ config, logger });
+const app = createApp({ config, logger, jobs });
 
 const server = app.listen(config.PORT, () => {
   logger.info(`API listening on http://localhost:${config.PORT}`);
@@ -32,14 +34,19 @@ connectWithRetry({
   maxAttempts: config.DB_CONNECT_MAX_ATTEMPTS,
   retryMs: config.DB_CONNECT_RETRY_MS,
   logger,
-}).catch(() => {
-  // connectWithRetry already logged; the API cannot do useful work without the database.
-  process.exit(1);
-});
+})
+  .then(() => jobs.start(mongoose.connection.db))
+  .then(() => logger.info({ jobs: jobs.state, workers: config.SIM_WORKERS }, 'Job queue started'))
+  .catch((err) => {
+    // connectWithRetry already logged; the API cannot do useful work without the database.
+    logger.error({ err }, 'Start-up failed');
+    process.exit(1);
+  });
 
 async function shutdown(signal) {
   logger.info({ signal }, 'Shutting down');
   server.close();
+  await jobs.stop().catch(() => {});
   await mongoose.disconnect().catch(() => {});
   process.exit(0);
 }

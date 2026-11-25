@@ -358,3 +358,135 @@ See README.md. In short: `npm install`, create `apps/server/.env` from `.env.exa
 - `GET /products/:id/image` needs the bearer token, so the client fetches images as blobs.
   Thumbnails are not resized on the server.
 - Long buffer names are truncated on the canvas (the full name is in the inspector).
+
+## Phase 5 — Simulation Engine (03), Job Runner (04) and Scenario Manager (05)
+
+**Built**
+
+- Engine (`packages/sim-engine`, pure JS; a test fails if a source file uses Node, DOM or the
+  unseeded generator):
+  - Seeded mulberry32 generator. Each replication gets its own seed from the run seed
+    (replication 0 keeps the run seed). Inside a replication there is one random stream per
+    purpose and machine (processing, failures, rejects, arrivals), so changing one machine
+    leaves the others' random numbers alone (common random numbers across scenarios).
+  - Binary-heap event queue on (time, insertion order): ties are first-in first-out and runs
+    are deterministic. Event types: arrival, start, finish, breakdown, repair, changeover, rework.
+  - Serial line model: each machine has a finite input buffer; blocking after service; starving;
+    calendar-time breakdowns (Exp(MTBF), repair Exp(MTTR)) that pause the work in hand and resume
+    it; changeovers (same-type or cross-type minutes) when the product changes between batches;
+    rejects at a machine with a rework route go back to an earlier machine's priority rework
+    queue and count as rework until they pass again, otherwise (or after `maxAttempts`) they are
+    scrapped. Arrivals are "always available" or Poisson.
+  - Processing times: fixed, normal (truncated above 0), lognormal (new; also added to the line
+    designer), triangular, uniform, exponential. `speed` sets the mean (60 / speed s); the
+    distribution sets the spread around it. With the designer's defaults the two agree.
+  - Records per machine: seconds in each state (process, rework, changeover, breakdown, blocked,
+    starved), output, rejects, rework, breakdowns, changeovers, time-weighted queue. Optional:
+    per-minute timeline, incident log, and a full trace (state changes and cause-tagged periods;
+    `mergeActivePeriods` joins them into active periods for Phase 6). Warm-up support.
+  - KPIs: throughput per hour, good output, utilisation (process + rework), WIP, average queue,
+    rejects, scrapped, reworked.
+  - `runReplications`: N replications with a 95% Student-t interval for every KPI and per machine.
+  - `mockEventStream`: a fixed, scripted 8-hour stream for Line A (ticks plus a breakdown, a
+    changeover and a rework surge), with the expected bottleneck and cause of each incident.
+  - 24 tests: determinism, M/M/1 against the formulas (ρ 0.8, L 4, Lq 3.2, throughput), blocking,
+    starving, breakdown resume, the rework loop (including scrap after max attempts and unit
+    conservation), changeovers, timeline and period bookkeeping, warm-up, intervals, cancel.
+- Shared: scenario config schema and rules; `lineToScenarioConfig` (machines in flow order, the
+  buffer node capacity in front of each machine or 2 when there is none, a rework route from
+  every QC inspection to the machine before it; refuses a line that is not one connected flow);
+  `diffScenarioConfigs` (readable changes); simulation request/response schemas; `RUN_KPIS`.
+  New error code `SERVICE_UNAVAILABLE` (503).
+- Server:
+  - Models: `scenarios` (lineId, config snapshot, version, parentId, last 50 edits with what
+    changed), `simulationRuns` (copy of the scenario config, seed, replications, shift, status,
+    progress, KPI means, `ci`, per-machine and per-replication results, attempt, jobKey,
+    idempotency key; index (plantId, status)), and `runEvents` as a time-series collection
+    (replication 0: one sample per machine per simulated minute plus incidents; indexes
+    (runId, t) and (lineId, t)).
+  - Job runner: Agenda 6 (`agenda` + `@agendajs/mongo-backend`, collection `agendaJobs`) and a
+    worker-thread pool (`SIM_WORKERS`, default cores − 1, at most 4). One job per run attempt
+    with the unique, insert-only key `sim:<runId>:<attempt>`; the handler claims the run with a
+    conditional update, so duplicate or stale jobs do nothing. Progress is written at most every
+    250 ms. Cancel terminates the worker (or removes a queued job); a cancel made on another
+    instance is noticed on the next progress write. Infrastructure failures retry twice with
+    exponential backoff; engine input errors fail at once. On start-up every queued or running
+    run is re-queued (safe because keys are insert-only). `JOB_PROCESSING=false` gives an
+    API-only instance. Health now reports `jobs`.
+  - Routes (plant-scoped, Zod-validated, in OpenAPI; reading needs `viewDashboards`, changing
+    needs `runSimulations`): `GET/POST /scenarios`, `GET/PUT/DELETE /scenarios/:id` (PUT needs
+    the version, stale → 409 with `details.current`; delete removes its runs, re-parents clones,
+    and is refused while a run is active), `POST /scenarios/:id/clone`, `GET/POST /simulations`
+    (a repeated `idempotencyKey` returns the first run), `GET/DELETE /simulations/:id` (DELETE
+    cancels), `POST /simulations/:id/retry`, `GET /simulations/:id/events`. Scenario create,
+    update, clone and delete are audited. Deleting a line that has scenarios is now a 409.
+  - Seed: the **Line A baseline** scenario (Line A as designed, one batch of Mango Juice 500 ml).
+- Client (`/simulation-runs`, tabs Run console, Scenarios, Compare runs):
+  - Run console: scenario, seed (with a random button), replications (1–100, presets), shift
+    length; each click carries an idempotency key. The latest run shows live progress (polled
+    every second; Socket.IO is Phase 6), Cancel, then its headline KPIs. Recent runs table with
+    KPI ± half-width, live while a run is active; tick up to three finished runs to compare.
+  - Run results (`/simulation-runs/runs/:id`): six KPI tiles with mean, half-width and 95% CI;
+    per-machine table with utilisation ± CI and a stacked bar of time in each state; replication
+    spread strip; Cancel, Retry and "Run again" (prefills the console with the same settings).
+  - Compare (`/simulation-runs/compare?runs=a,b,c`): KPIs side by side with deltas against the
+    baseline and "better / worse / within noise" from the intervals, interval bars on a shared
+    axis, per-machine utilisation, and what differs in configuration and settings.
+  - Scenario manager: list as a clone tree; new scenario from a line; clone, delete, run.
+    Editor: name, description, machine parameters (buffer, speed, MTBF, MTTR, reject %,
+    changeovers), arrivals, breakdowns, warm-up, rework routes and batches; validation from the
+    shared schema; save with the version, and on a 409 "reload their version" or "save mine as a
+    new scenario"; unsaved-changes guard. Version history: the tree (ancestors and clones),
+    changes against the parent, and the edit list.
+- Tests: engine 24, shared 29, server 142 (scenarios: snapshot, 409, history, clone names,
+  delete rules, roles, plant scoping; simulations with real Agenda and worker threads on the
+  in-memory replica set: KPIs and CIs, stored events, determinism, idempotency key, cancel running
+  and queued, retry giving the same results, input errors, recovery of orphaned runs, 503 without
+  a queue, pagination, roles and scoping), client 119 (console, validation, results, compare,
+  clone tree, save, 409, version history, role guard). E2E unchanged; all 19 pass.
+- Browser checks (throwaway Playwright script, 1440 px, seeded dev data, a screenshot per step,
+  deleted afterwards). All pass:
+  1. Line A baseline, seed 2026, 10 × 8 h, run twice from the console ("Run again"): identical
+     KPI tiles, and identical KPIs, intervals and machine results in the API (2,159 units/h).
+  2. 30 replications × 24 h ran for about 7 s in a worker while Line Designer, Products,
+     Scenarios and Command Center each opened in about 0.3 s and `/health` answered in under
+     25 ms; the run finished with n = 30 intervals.
+  3. Cloned Line A baseline, changed M05 Packer speed 40 → 50, saved (v2; the history lists the
+     change), ran both with seed 7, ticked both and compared: throughput 2,106 ± 76 vs
+     2,558 ± 93 (+21.5%, better); the diff shows "M05 Packer · speed 40/min → 50/min".
+  4. Cancelled a 100 × 24 h run while running: it stayed cancelled, with no results or events.
+
+  The screenshot review found and fixed: the latest-run KPI tiles overflowed the console column;
+  Cancel and Open results were misaligned; rework selects cut off machine names; edit-history
+  dates wrapped; batch quantities had no digit grouping; in the dark theme "starved" was
+  invisible and "blocked" looked like processing (bars now read filled = active, faint =
+  blocked, empty = starved).
+
+**How to run**
+
+1. `npm install` (adds `agenda` and `@agendajs/mongo-backend`).
+2. Optional new variables in `apps/server/.env` (see `.env.example`): `JOB_PROCESSING`,
+   `JOB_POLL_INTERVAL`, `SIM_WORKERS`.
+3. `npm run seed` adds the Line A baseline scenario (safe to re-run).
+4. `npm run dev`, sign in as `manager@factoryflow.local` or `operator@factoryflow.local`
+   (`Factory@2026`) and open Simulation Runs. API docs: tags Scenarios and Simulations.
+5. `npm run check`; `docker compose up -d mongo`, then `npm run e2e`.
+
+**Known gaps**
+
+- Progress is polled every second; streaming progress and machine ticks over Socket.IO is
+  Phase 6. Bottleneck detection and shift records are Phase 6 (the engine already records
+  cause-tagged periods, and the mock stream is ready).
+- Only replication 0 is stored in `runEvents` (per-minute samples and incidents). Any full trace
+  can be regenerated exactly from the run's config and seed.
+- Lines are serial; breakdowns are calendar-time, not operation-dependent; the rework queue is
+  unbounded and served first; there is no transport time.
+- Cycle-time distributions are edited in the Line Designer, not in the scenario editor (speed,
+  buffers and the rest are editable there). A scenario does not refresh from its line after the
+  line changes; create a new scenario instead.
+- A run that was executing when its API process died is picked up again only after the Agenda
+  lock expires (10 minutes).
+- Run start, cancel and retry are not audited (they are not configuration changes); scenario
+  changes are.
+- Deleting a product does not yet check scenario batches that name it (the batch keeps its name).
+- The dev database now holds the runs and cloned scenarios made by the browser checks.

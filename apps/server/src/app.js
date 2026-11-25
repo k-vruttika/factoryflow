@@ -5,13 +5,16 @@ import cookieParser from 'cookie-parser';
 import { requestLogger } from './middleware/request-id.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { createRateLimiters } from './middleware/rate-limit.js';
-import { healthRouter } from './routes/health.js';
+import { createHealthRouter } from './routes/health.js';
 import { AUTH_MOUNT, createAuthRouter } from './routes/auth.js';
 import { USERS_MOUNT, createUsersRouter } from './routes/users.js';
 import { PLANTS_MOUNT, createPlantsRouter } from './routes/plants.js';
 import { LINES_MOUNT, createLinesRouter } from './routes/lines.js';
 import { MACHINES_MOUNT, createMachinesRouter } from './routes/machines.js';
 import { PRODUCTS_MOUNT, createProductsRouter } from './routes/products.js';
+import { SCENARIOS_MOUNT, createScenariosRouter } from './routes/scenarios.js';
+import { SIMULATIONS_MOUNT, createSimulationsRouter } from './routes/simulations.js';
+import { createJobQueue } from './jobs/queue.js';
 import { createDocsRouter } from './routes/docs.js';
 import { buildOpenApiSpec } from './openapi.js';
 import { createMailer } from './services/mailer.js';
@@ -21,9 +24,15 @@ export const API_PREFIX = '/api/v1';
 
 /**
  * Build the Express app. Takes validated config and a pino logger; does not touch the network.
- * `mailer` can be injected (tests capture invite and reset links this way).
+ * `mailer` can be injected (tests capture invite and reset links this way). `jobs` is the
+ * simulation job queue; the caller starts it once the database is connected.
  */
-export function createApp({ config, logger, mailer = createMailer(config, logger) }) {
+export function createApp({
+  config,
+  logger,
+  mailer = createMailer(config, logger),
+  jobs = createJobQueue({ config, logger }),
+}) {
   const app = express();
   app.disable('x-powered-by');
   if (config.TRUST_PROXY > 0) app.set('trust proxy', config.TRUST_PROXY);
@@ -44,7 +53,7 @@ export function createApp({ config, logger, mailer = createMailer(config, logger
 
   const limiters = createRateLimiters(config);
   app.use(API_PREFIX, limiters.api);
-  app.use(API_PREFIX, healthRouter);
+  app.use(API_PREFIX, createHealthRouter({ jobs }));
   app.use(
     API_PREFIX,
     createDocsRouter({ spec: buildOpenApiSpec({ version }), serveUi: config.API_DOCS }),
@@ -55,8 +64,11 @@ export function createApp({ config, logger, mailer = createMailer(config, logger
   app.use(`${API_PREFIX}${LINES_MOUNT}`, createLinesRouter({ config }));
   app.use(`${API_PREFIX}${MACHINES_MOUNT}`, createMachinesRouter({ config }));
   app.use(`${API_PREFIX}${PRODUCTS_MOUNT}`, createProductsRouter({ config }));
+  app.use(`${API_PREFIX}${SCENARIOS_MOUNT}`, createScenariosRouter({ config }));
+  app.use(`${API_PREFIX}${SIMULATIONS_MOUNT}`, createSimulationsRouter({ config, jobs }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
+  app.locals.jobs = jobs;
   return app;
 }

@@ -9,11 +9,11 @@ import {
   saveLineSchema,
 } from '@factoryflow/shared';
 import { ERROR_CODES } from '@factoryflow/shared';
-import { AppError, badRequest, notFound } from '../errors.js';
+import { AppError, badRequest, conflict, notFound } from '../errors.js';
 import { containsRegex, paginate } from '../lib/pagination.js';
 import { plantScope, requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { Line, Machine, User, toLineSummaryDto } from '../models/index.js';
+import { Line, Machine, Scenario, User, toLineSummaryDto } from '../models/index.js';
 import { writeAudit } from '../services/audit.js';
 import { commitLine, designOf, flowTail, loadLineDto, nextFreeSpot } from '../services/lines.js';
 import { applyImport, buildImportReport } from '../services/machine-import.js';
@@ -99,7 +99,10 @@ export function createLinesRouter({ config }) {
   router.delete('/:id', canDesign, validate({ params: idParamsSchema }), async (req, res) => {
     const line = await Line.scoped(req.plantScope).findById(req.valid.params.id).lean();
     if (!line) throw notFound('Line not found');
-    // TODO(Phase 5): refuse while scenarios or simulation runs reference this line.
+    const scenarios = await Scenario.countDocuments({ lineId: line._id });
+    if (scenarios > 0) {
+      throw conflict(`${scenarios} scenario(s) use this line; delete them first`, { scenarios });
+    }
     await mongoose.connection.transaction(async (session) => {
       const machines = await Machine.find({ lineId: line._id }).session(session).lean();
       await Machine.deleteMany({ lineId: line._id }, { session });

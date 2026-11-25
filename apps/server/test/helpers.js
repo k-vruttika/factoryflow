@@ -21,6 +21,8 @@ export const TEST_ENV = {
   AUTH_RATE_LIMIT_MAX: '1000',
   REFRESH_RATE_LIMIT_MAX: '1000',
   API_RATE_LIMIT_MAX: '10000',
+  JOB_POLL_INTERVAL: '100ms',
+  SIM_WORKERS: '2',
 };
 
 export function testConfig(overrides = {}) {
@@ -42,7 +44,8 @@ export function buildTestContext(envOverrides = {}) {
   const config = testConfig(envOverrides);
   const mailer = captureMailer(config);
   const app = createApp({ config, logger: createLogger(config), mailer });
-  return { app, config, mailer };
+  // The simulation job queue; tests that run simulations start it with jobs.start(db).
+  return { app, config, mailer, jobs: app.locals.jobs };
 }
 
 /** Back-compat for the Phase 1-2 tests. */
@@ -106,3 +109,17 @@ export async function login(app, user, password = TEST_PASSWORD) {
 }
 
 export const bearer = (token) => ({ Authorization: `Bearer ${token}` });
+
+/** Poll `check` until it returns a truthy value (returned), or fail after `timeout` ms. */
+export async function waitFor(
+  check,
+  { timeout = 30_000, interval = 50, label = 'condition' } = {},
+) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    const value = await check();
+    if (value) return value;
+    if (Date.now() > end) throw new Error(`Timed out waiting for ${label}`);
+    await new Promise((resolve) => setTimeout(resolve, interval));
+  }
+}

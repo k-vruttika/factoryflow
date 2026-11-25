@@ -29,6 +29,7 @@ export const MACHINE_TYPE_LABELS = Object.freeze({
 export const CYCLE_TIME_KINDS = Object.freeze([
   'fixed',
   'normal',
+  'lognormal',
   'triangular',
   'uniform',
   'exponential',
@@ -36,6 +37,7 @@ export const CYCLE_TIME_KINDS = Object.freeze([
 export const CYCLE_TIME_LABELS = Object.freeze({
   fixed: 'Fixed',
   normal: 'Normal',
+  lognormal: 'Lognormal',
   triangular: 'Triangular',
   uniform: 'Uniform',
   exponential: 'Exponential',
@@ -53,6 +55,13 @@ export const cycleTimeSchema = z.discriminatedUnion(
     z
       .object({
         kind: z.literal('normal'),
+        mean: seconds,
+        sd: num().min(0, 'Cannot be negative').max(3600, 'At most 3600 s'),
+      })
+      .strict(),
+    z
+      .object({
+        kind: z.literal('lognormal'),
         mean: seconds,
         sd: num().min(0, 'Cannot be negative').max(3600, 'At most 3600 s'),
       })
@@ -79,6 +88,7 @@ export function meanCycleSeconds(ct) {
     case 'fixed':
       return ct.value;
     case 'normal':
+    case 'lognormal':
     case 'exponential':
       return ct.mean;
     case 'triangular':
@@ -94,6 +104,7 @@ export function meanCycleSeconds(ct) {
 export const CYCLE_TIME_PARAMS = Object.freeze({
   fixed: ['value'],
   normal: ['mean', 'sd'],
+  lognormal: ['mean', 'sd'],
   triangular: ['min', 'mode', 'max'],
   uniform: ['min', 'max'],
   exponential: ['mean'],

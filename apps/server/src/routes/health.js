@@ -2,15 +2,21 @@ import { Router } from 'express';
 import { isDbConnected } from '../db.js';
 import { version } from '../version.js';
 
-export const healthRouter = Router();
-
-// TODO(later phases): also report job queue and AI adapter health (SYNOPSIS section 12).
-healthRouter.get('/health', (_req, res) => {
-  const dbOk = isDbConnected();
-  res.status(dbOk ? 200 : 503).json({
-    status: dbOk ? 'ok' : 'degraded',
-    db: dbOk ? 'connected' : 'disconnected',
-    uptime: Math.round(process.uptime()),
-    version,
+// TODO(Phase 9): also report the AI adapter (SYNOPSIS section 12).
+export function createHealthRouter({ jobs } = {}) {
+  const router = Router();
+  router.get('/health', (_req, res) => {
+    const dbOk = isDbConnected();
+    res.status(dbOk ? 200 : 503).json({
+      status: dbOk ? 'ok' : 'degraded',
+      db: dbOk ? 'connected' : 'disconnected',
+      ...(jobs && { jobs: jobs.state }),
+      uptime: Math.round(process.uptime()),
+      version,
+    });
   });
-});
+  return router;
+}
+
+/** Back-compat: the router without job queue status. */
+export const healthRouter = createHealthRouter();

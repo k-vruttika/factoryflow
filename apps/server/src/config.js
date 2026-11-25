@@ -1,5 +1,9 @@
+import os from 'node:os';
 import { z } from 'zod';
 import { parseDuration } from './lib/duration.js';
+
+/** Simulation worker threads: one core is left for the API's event loop. */
+const defaultSimWorkers = () => Math.max(1, Math.min(4, os.availableParallelism() - 1));
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'];
 
@@ -83,6 +87,14 @@ const envSchema = z
 
     /** Serve Swagger UI at /api/v1/docs. Defaults to true outside production. */
     API_DOCS: bool(undefined),
+
+    // ---- simulation jobs ----
+    /** Run queued simulation jobs in this process (false: an API-only instance just queues). */
+    JOB_PROCESSING: bool(true),
+    /** How often Agenda polls MongoDB for new jobs. */
+    JOB_POLL_INTERVAL: duration('1s', { min: 50, max: 60_000 }),
+    /** Size of the worker-thread pool; also how many runs execute at once. */
+    SIM_WORKERS: z.coerce.number().int().min(1).max(16).default(defaultSimWorkers),
   })
   .superRefine((env, ctx) => {
     if (env.MAIL_TRANSPORT === 'smtp' && !env.SMTP_HOST) {

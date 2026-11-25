@@ -1,6 +1,21 @@
 import mongoose from 'mongoose';
-import { ROLES, ROLE_LABELS, defaultMachine, passwordSchema } from '@factoryflow/shared';
-import { Line, Machine, PRODUCT_MODELS, Plant, User } from './models/index.js';
+import {
+  ROLES,
+  ROLE_LABELS,
+  defaultMachine,
+  lineToScenarioConfig,
+  passwordSchema,
+} from '@factoryflow/shared';
+import {
+  Line,
+  Machine,
+  PRODUCT_MODELS,
+  Plant,
+  Scenario,
+  User,
+  toLineDto,
+  toMachineDto,
+} from './models/index.js';
 import { hashPassword } from './services/passwords.js';
 
 export const DEFAULT_SEED_PASSWORD = 'Factory@2026';
@@ -80,6 +95,14 @@ export const SEED_PRODUCTS = [
   },
 ];
 
+/** One baseline scenario of Line A: the line as designed, running Mango Juice all shift. */
+export const SEED_SCENARIO = {
+  name: 'Line A baseline',
+  description: 'Line A as designed, one batch of Mango Juice 500 ml. Demo data from npm run seed.',
+  productSku: 'MJ-500',
+  quantity: 50_000,
+};
+
 const oid = () => new mongoose.Types.ObjectId();
 
 /** Create Line A once. If it exists it is left as it is, so the seed never undoes edits. */
@@ -136,9 +159,56 @@ async function seedProducts(plant) {
   return out;
 }
 
+/** Create the baseline scenario of Line A once, from the line as it is now. */
+async function seedScenario(plant, line, editorId) {
+  const existing = await Scenario.findOne({
+    plantId: plant._id,
+    lineId: line._id,
+    name: SEED_SCENARIO.name,
+  });
+  if (existing) return existing;
+  const machines = await Machine.find({ lineId: line._id }).sort({ code: 1 }).lean();
+  const product = await PRODUCT_MODELS.liquid
+    .findOne({ plantId: plant._id, sku: SEED_SCENARIO.productSku })
+    .lean();
+  const lineDto = toLineDto(line.toObject(), machines, toMachineDto);
+  const { config, error } = lineToScenarioConfig(lineDto, {
+    batches: product
+      ? [
+          {
+            productId: String(product._id),
+            name: product.name,
+            productType: 'liquid',
+            quantity: SEED_SCENARIO.quantity,
+          },
+        ]
+      : [],
+  });
+  if (error) throw new Error(`Cannot build the ${SEED_SCENARIO.name} scenario: ${error}`);
+  return Scenario.create({
+    plantId: plant._id,
+    lineId: line._id,
+    name: SEED_SCENARIO.name,
+    description: SEED_SCENARIO.description,
+    config,
+    history: [
+      {
+        version: 1,
+        at: new Date(),
+        by: editorId,
+        action: 'create',
+        changes: [`Created from ${line.name} v${line.version}`],
+      },
+    ],
+    createdBy: editorId,
+    updatedBy: editorId,
+  });
+}
+
 /**
  * Idempotent: upserts the demo plant and one active user per role, and resets their passwords
- * to `password`, creates Line A if missing and upserts the three demo products.
+ * to `password`, creates Line A if missing, upserts the three demo products and creates the
+ * Line A baseline scenario if missing.
  * Other data is left alone.
  * TODO(Phase 10+): production orders and a month of history (SYNOPSIS 8.3).
  */
@@ -166,11 +236,13 @@ export async function seedDatabase(config, { password = DEFAULT_SEED_PASSWORD } 
   const manager = await User.findOne({ email: 'manager@factoryflow.local' }, { _id: 1 }).lean();
   const line = await seedLine(plant, manager?._id ?? null);
   const products = await seedProducts(plant);
+  const scenario = await seedScenario(plant, line, manager?._id ?? null);
   return {
     plant: { id: String(plant._id), name: plant.name, code: plant.code },
     users,
     password,
     line: { id: String(line._id), name: line.name, machines: SEED_LINE.machines.length },
     products,
+    scenario: { id: String(scenario._id), name: scenario.name },
   };
 }

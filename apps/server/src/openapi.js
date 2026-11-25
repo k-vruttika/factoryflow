@@ -35,6 +35,18 @@ import {
   saveLineSchema,
   updateMachineSchema,
   updateProductSchema,
+  SIM_LIMITS,
+  cloneScenarioSchema,
+  createScenarioSchema,
+  createSimulationSchema,
+  runEventSchema,
+  runEventsQuerySchema,
+  scenarioListQuerySchema,
+  scenarioSchema,
+  simulationListQuerySchema,
+  simulationRunSchema,
+  simulationRunSummarySchema,
+  updateScenarioSchema,
 } from '@factoryflow/shared';
 import { REFRESH_COOKIE } from './services/sessions.js';
 
@@ -59,6 +71,10 @@ const components = {
     Machine: schema(machineSchema),
     Product: schema(productSchema),
     ImportReport: schema(importReportSchema),
+    Scenario: schema(scenarioSchema),
+    SimulationRun: schema(simulationRunSchema),
+    SimulationRunSummary: schema(simulationRunSummarySchema),
+    RunEvent: schema(runEventSchema),
   },
   securitySchemes: {
     bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
@@ -701,6 +717,217 @@ const paths = {
     },
   },
 
+  // ---- scenarios ----
+  '/scenarios': {
+    get: {
+      tags: ['Scenarios'],
+      summary: 'List scenarios',
+      description: 'Plant-scoped. Filter by lineId; q searches the name.',
+      security: bearer,
+      parameters: queryParams(scenarioListQuerySchema),
+      responses: {
+        200: ok('A page of scenarios', listOf('Scenario')),
+        400: err('Bad query'),
+        ...common,
+      },
+    },
+    post: {
+      tags: ['Scenarios'],
+      summary: 'Create a scenario from a line',
+      description:
+        `${perm('runSimulations')} Without \`config\`, the line is snapshotted as it is now: ` +
+        'machines in flow order, the capacity of the buffer in front of each machine (2 when ' +
+        'there is none) and a rework route from every QC inspection to the machine before it. ' +
+        'The line must be one connected flow.',
+      security: bearer,
+      requestBody: body(createScenarioSchema),
+      responses: {
+        201: ok('Created (version 1)', obj('scenario', 'Scenario')),
+        400: err('Validation error, or the line is not one connected flow'),
+        ...common,
+        404: err('Line not found'),
+        409: err('A scenario with this name exists on the line'),
+      },
+    },
+  },
+  '/scenarios/{id}': {
+    get: {
+      tags: ['Scenarios'],
+      summary: 'Get a scenario with its config and edit history',
+      security: bearer,
+      parameters: [pathParam('id', 'Scenario id')],
+      responses: {
+        200: ok('Scenario', obj('scenario', 'Scenario')),
+        ...common,
+        404: err('Not found or not in your plant'),
+      },
+    },
+    put: {
+      tags: ['Scenarios'],
+      summary: 'Save a scenario',
+      description:
+        `${perm('runSimulations')} Optimistic concurrency: send the \`version\` you loaded. ` +
+        'On success the version is incremented and a history entry lists what changed. ' +
+        'A stale version saves nothing and the 409 carries the current scenario in ' +
+        '`error.details.current`.',
+      security: bearer,
+      parameters: [pathParam('id', 'Scenario id')],
+      requestBody: body(updateScenarioSchema),
+      responses: {
+        200: ok('Saved', obj('scenario', 'Scenario')),
+        400: err('Validation error'),
+        ...common,
+        404: err('Not found'),
+        409: err('Stale version (details.current) or duplicate name'),
+      },
+    },
+    delete: {
+      tags: ['Scenarios'],
+      summary: 'Delete a scenario and its runs',
+      description:
+        `${perm('runSimulations')} Refused while one of its runs is queued or running. ` +
+        'Clones of it move up to its parent.',
+      security: bearer,
+      parameters: [pathParam('id', 'Scenario id')],
+      responses: {
+        204: ok('Deleted'),
+        ...common,
+        404: err('Not found'),
+        409: err('A run is queued or running'),
+      },
+    },
+  },
+  '/scenarios/{id}/clone': {
+    post: {
+      tags: ['Scenarios'],
+      summary: 'Clone a scenario (a child version)',
+      description:
+        `${perm('runSimulations')} The clone copies the config, starts at version 1 and has ` +
+        '`parentId` set to the source, so scenarios form a version tree. The default name is ' +
+        '"<name> (copy)".',
+      security: bearer,
+      parameters: [pathParam('id', 'Scenario id')],
+      requestBody: body(cloneScenarioSchema),
+      responses: {
+        201: ok('Cloned', obj('scenario', 'Scenario')),
+        400: err('Validation error'),
+        ...common,
+        404: err('Not found'),
+        409: err('Name taken on the line'),
+      },
+    },
+  },
+
+  // ---- simulations ----
+  '/simulations': {
+    get: {
+      tags: ['Simulations'],
+      summary: 'List simulation runs, newest first',
+      description:
+        'Plant-scoped. Filter by scenarioId, lineId and status; q searches the scenario name.',
+      security: bearer,
+      parameters: queryParams(simulationListQuerySchema),
+      responses: {
+        200: ok(
+          'A page of runs (without config and per-machine results)',
+          listOf('SimulationRunSummary'),
+        ),
+        400: err('Bad query'),
+        ...common,
+      },
+    },
+    post: {
+      tags: ['Simulations'],
+      summary: 'Queue a simulation run',
+      description:
+        `${perm('runSimulations')} Saves the run as queued with a copy of the scenario config ` +
+        'and adds an Agenda job; a worker thread runs the replications (each with its own seed ' +
+        'derived from `seed`) and stores KPIs with 95% confidence intervals. Up to ' +
+        `${SIM_LIMITS.maxReplications} replications of ${SIM_LIMITS.minShiftMinutes}-` +
+        `${SIM_LIMITS.maxShiftMinutes} minutes. The same scenario, seed, replications and shift ` +
+        'always give the same results. Sending an `idempotencyKey` used before returns that ' +
+        'run (200) instead of queuing another. Poll GET /simulations/{id} for progress.',
+      security: bearer,
+      requestBody: body(createSimulationSchema),
+      responses: {
+        201: ok('Queued', obj('simulation', 'SimulationRun')),
+        200: ok('Already queued with this idempotency key', obj('simulation', 'SimulationRun')),
+        400: err('Validation error'),
+        ...common,
+        404: err('Scenario not found'),
+        503: err('The job queue is not running'),
+      },
+    },
+  },
+  '/simulations/{id}': {
+    get: {
+      tags: ['Simulations'],
+      summary: 'Get a run: status, progress, KPIs with confidence intervals',
+      security: bearer,
+      parameters: [pathParam('id', 'Run id')],
+      responses: {
+        200: ok('Run', obj('simulation', 'SimulationRun')),
+        ...common,
+        404: err('Not found or not in your plant'),
+      },
+    },
+    delete: {
+      tags: ['Simulations'],
+      summary: 'Cancel a queued or running run',
+      description:
+        `${perm('runSimulations')} The run is kept with status \`cancelled\`; a running worker ` +
+        'is stopped.',
+      security: bearer,
+      parameters: [pathParam('id', 'Run id')],
+      responses: {
+        200: ok('Cancelled', obj('simulation', 'SimulationRun')),
+        ...common,
+        404: err('Not found'),
+        409: err('The run already finished'),
+      },
+    },
+  },
+  '/simulations/{id}/retry': {
+    post: {
+      tags: ['Simulations'],
+      summary: 'Retry a failed or cancelled run',
+      description:
+        `${perm('runSimulations')} Queues a new attempt with the same config and seed (so the ` +
+        'same results). Failed attempts are also retried automatically twice with backoff when ' +
+        'the failure was not caused by the input.',
+      security: bearer,
+      parameters: [pathParam('id', 'Run id')],
+      responses: {
+        202: ok('Queued again', obj('simulation', 'SimulationRun')),
+        ...common,
+        404: err('Not found'),
+        409: err('The run is not failed or cancelled'),
+        503: err('The job queue is not running'),
+      },
+    },
+  },
+  '/simulations/{id}/events': {
+    get: {
+      tags: ['Simulations'],
+      summary: 'Events of the stored replication (time-series)',
+      description:
+        'Replication 0 of a finished run: a `sample` per machine per simulated minute (seconds ' +
+        'per state, queue average and max, output) and the incidents `breakdown`, `repair`, ' +
+        '`changeover` and `rework`. `t` is in simulated seconds.',
+      security: bearer,
+      parameters: [pathParam('id', 'Run id'), ...queryParams(runEventsQuerySchema)],
+      responses: {
+        200: ok('Events in time order', {
+          type: 'object',
+          properties: { data: { type: 'array', items: ref('RunEvent') } },
+        }),
+        400: err('Bad query'),
+        ...common,
+        404: err('Run not found'),
+      },
+    },
+  },
+
   // ---- docs ----
   '/openapi.json': {
     get: {
@@ -731,6 +958,8 @@ export function buildOpenApiSpec({ version }) {
       { name: 'Lines' },
       { name: 'Machines' },
       { name: 'Products' },
+      { name: 'Scenarios' },
+      { name: 'Simulations' },
       { name: 'Platform' },
     ],
     paths,

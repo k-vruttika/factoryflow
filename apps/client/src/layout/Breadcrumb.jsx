@@ -8,11 +8,17 @@ const EXTRA = {
   '/admin/users': ['Admin and Audit', 'Users'],
   '/admin/plants': ['Admin and Audit', 'Plants'],
   '/admin/audit': ['Admin and Audit', 'Audit log'],
+  '/simulation-runs/scenarios': ['Simulation Runs', 'Scenarios'],
+  '/simulation-runs/compare': ['Simulation Runs', 'Compare runs'],
 };
 
 function crumbsFor(pathname) {
   if (EXTRA[pathname]) return EXTRA[pathname];
   if (pathname === '/products/new') return ['Products', 'New product'];
+  if (pathname.startsWith('/simulation-runs/runs/')) return ['Simulation Runs', 'Run'];
+  if (pathname.startsWith('/simulation-runs/scenarios/')) {
+    return ['Simulation Runs', 'Scenarios', 'Scenario'];
+  }
   // Detail pages under a sidebar page: /line-designer/:lineId, /products/:productId
   const [, first, detail] = pathname.split('/');
   if (detail) {

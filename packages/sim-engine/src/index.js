@@ -1,4 +1,24 @@
-// Pure JS discrete-event simulation engine. Must not use Node or DOM APIs.
-// TODO(Phase 3): event queue, machines, breakdowns, changeovers, rework, seeded RNG.
+// Pure JS discrete-event simulation engine (modules 03 and 04). Must not use Node or DOM APIs:
+// it runs in the server's worker threads, in tests and (later) in the browser.
 
-export const SIM_ENGINE_VERSION = '0.1.0';
+export const SIM_ENGINE_VERSION = '0.5.0';
+
+export { createRng, mix32, mulberry32, replicationSeed, streamSeed, toSeed } from './rng.js';
+export { EventQueue } from './heap.js';
+export { createSampler, meanOf } from './distributions.js';
+export {
+  ACTIVE_CAUSES,
+  EVENT_TYPES,
+  MACHINE_STATES,
+  SimulationStopped,
+  mergeActivePeriods,
+  simulate,
+} from './engine.js';
+export { summarize, tCritical95 } from './stats.js';
+export {
+  KPI_KEYS,
+  MACHINE_KPI_KEYS,
+  runReplications,
+  summariseReplications,
+} from './montecarlo.js';
+export { MOCK_MACHINES, MOCK_SCRIPT, mockEventStream, mockEvents } from './mock-stream.js';

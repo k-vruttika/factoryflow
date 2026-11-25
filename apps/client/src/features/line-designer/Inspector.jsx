@@ -29,6 +29,7 @@ function convertCycleTime(ct, kind) {
     case 'fixed':
       return { kind, value: mean };
     case 'normal':
+    case 'lognormal':
       return { kind, mean, sd: r(mean * 0.1) };
     case 'triangular':
       return { kind, min: r(mean * 0.8), mode: mean, max: r(mean * 1.2) };
