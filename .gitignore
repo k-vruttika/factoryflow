@@ -30,10 +30,5 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 
-# local coding-agent files (rules and settings), never committed
-AGENTS.md
-CLAUDE.md
-.claude/
-
-# private local reference, never commit
-docs/SYNOPSIS.md
+# personal coding-agent settings (the shared rules AGENTS.md / CLAUDE.md are committed)
+.claude/settings.local.json
