@@ -36,8 +36,10 @@ export function createSimulationsRouter({ config, jobs }) {
   };
 
   router.get('/', canView, validate({ query: simulationListQuerySchema }), async (req, res) => {
-    const { cursor, limit, sort, q, scenarioId, lineId, status, plantId } = req.valid.query;
+    const { cursor, limit, sort, q, scenarioId, lineId, status, plantId, purpose } =
+      req.valid.query;
     const filter = {
+      purpose: purpose === 'verification' ? 'verification' : { $ne: 'verification' },
       ...(scenarioId && { scenarioId }),
       ...(lineId && { lineId }),
       ...(status && { status }),

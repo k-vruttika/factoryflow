@@ -15,6 +15,7 @@ export * from './inventory.js';
 export * from './qc.js';
 export * from './maintenance.js';
 export * from './production.js';
+export * from './ai.js';
 
 /** Machine-readable error codes used in the API error shape. */
 export const ERROR_CODES = Object.freeze({
@@ -28,6 +29,7 @@ export const ERROR_CODES = Object.freeze({
   RATE_LIMITED: 'RATE_LIMITED',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
   SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE', // 503: e.g. the job queue is not running
+  AI_UNAVAILABLE: 'AI_UNAVAILABLE', // 502: the AI provider failed or timed out
   // Auth-specific (status 401 unless noted)
   INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
   TOKEN_EXPIRED: 'TOKEN_EXPIRED',
@@ -56,6 +58,8 @@ export const healthResponseSchema = z.object({
   db: z.enum(['connected', 'disconnected']),
   /** Simulation job queue: running, stopped, or api-only (this instance only queues). */
   jobs: z.enum(['running', 'stopped', 'api-only']).optional(),
+  /** AI adapter (module 09): which provider answers. */
+  ai: z.object({ provider: z.string(), model: z.string() }).optional(),
   uptime: z.number(),
   version: z.string(),
 });

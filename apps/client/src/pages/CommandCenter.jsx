@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Boxes, Maximize2, Sparkles } from 'lucide-react';
 import {
   CAUSE_LABELS,
@@ -10,6 +10,8 @@ import {
 } from '@factoryflow/shared';
 import { ButtonLink, EmptyState, ErrorState, KpiTile, Panel, Skeleton } from '../components/ui';
 import { errorMessage } from '../store/api.js';
+import { useListSuggestionsQuery } from '../store/aiApi.js';
+import { bestVerified, formatGain, formatGainCi } from '../features/ai/format.js';
 import { BottleneckTimeline } from '../features/bottlenecks/parts.jsx';
 import { formatHalfWidth, formatKpi, formatPercent } from '../features/simulations/format.js';
 import { LinePicker } from '../features/twin/pickers.jsx';
@@ -36,6 +38,9 @@ function topDisruption(shifts) {
 
 function InsightCard({ analysis }) {
   const top = topDisruption(analysis?.shifts);
+  const runId = analysis?.run?.id;
+  const suggestions = useListSuggestionsQuery({ runId }, { skip: !runId });
+  const best = bestVerified(suggestions.data?.data);
   return (
     <Panel
       title="Insight"
@@ -57,10 +62,23 @@ function InsightCard({ analysis }) {
           at its slowest machine.
         </p>
       )}
-      {/* TODO(module 09, AI assistant): verified fix with its measured gain from re-simulation. */}
-      <p className="mt-3 text-2xs text-muted">
-        Verified AI suggestions with their measured gain arrive with the AI assistant.
-      </p>
+      {best ? (
+        <div className="mt-3 rounded border border-good/60 p-2 text-sm">
+          <p className="text-2xs font-medium uppercase tracking-wide text-muted">Verified fix</p>
+          <p className="font-medium">{best.title}</p>
+          <p>
+            <strong className="font-mono">{formatGain(best.gain)}</strong>{' '}
+            <span className="text-2xs text-muted">{formatGainCi(best.gain)}</span>
+          </p>
+        </div>
+      ) : (
+        <p className="mt-3 text-2xs text-muted">No verified AI fix for this run yet.</p>
+      )}
+      {runId && (
+        <Link className="mt-2 inline-block text-sm underline" to={`/ai-analysis?run=${runId}`}>
+          {best ? 'See all suggestions' : 'Ask the AI assistant'}
+        </Link>
+      )}
     </Panel>
   );
 }

@@ -8,6 +8,7 @@ const admin = makeUser('admin');
 // Built pages have their own tests; the rest are still placeholders.
 const BUILT = [
   'admin-audit',
+  'ai-analysis',
   'bottleneck-intelligence',
   'command-center',
   'factory-3d',

@@ -1104,3 +1104,73 @@ See README.md. In short: `npm install`, create `apps/server/.env` from `.env.exa
   `npm run check` passed twice in a row afterwards (client 168, server 198, shared 55, engine 30).
 - Browser check (throwaway script, 1440 px, seeded dev data): latest 10 over the seeded month,
   Show all (87) and back, the 7-day filter (18 shifts, still 10 shown), light theme. All pass.
+
+## Phase 12 — AI Assistant and Verified Suggestions (09)
+
+**Built**
+
+- Shared (`ai.js`): the fix model. A fix is up to three machine changes, and each field is tied to
+  the causes it can address: speed → normal processing, MTBF/MTTR → breakdown, reject rate →
+  rework, changeover minutes → changeover, buffer in front → any cause. `resolveFix` accepts
+  only changes that match the cause, improve the value and stay realistic (speed +50%, MTBF ×3,
+  MTTR −75%, buffer ×10). `applyFix` (pure) and the API and response schemas. New error code
+  `AI_UNAVAILABLE` (502), socket event `ai:suggestion`, and on runs `purpose`
+  (`scenario` or `verification`) and `suggestionId`.
+- Server:
+  - One AI adapter (`services/ai/adapters.js`). Gemini (`streamGenerateContent` over SSE, JSON
+    mode for fixes) is used when `GEMINI_API_KEY` is set. Otherwise a deterministic offline
+    assistant answers from the run summary (used in tests, e2e and dev without a key).
+    `AI_PROVIDER`, `GEMINI_MODEL`, `AI_TIMEOUT` and the per-user `AI_RATE_LIMIT_*` are
+    validated at start-up. `/health` reports the provider.
+  - Grounding (`services/ai/context.js`): KPIs with 95% intervals, every machine's parameters,
+    utilisation and bottleneck share, and the 12 longest cause-attributed shifts. The prompt
+    forbids promising gains.
+  - `GET/POST/DELETE /ai/chat`: one conversation per user and run (`aiConversations`, last 40
+    messages). POST streams server-sent events (meta, delta, done, error); the exchange is saved
+    only when the answer completes.
+  - `/ai/suggestions` (`aiSuggestions`): propose (runSimulations; invalid AI fixes are dropped
+    with reasons), verify (queues a verification run with the base run's seed, replications and
+    shift), apply (approveChanges; creates a child scenario with exactly the verified config,
+    audited as `scenario.create` and `aiSuggestion.apply` in one transaction). When the
+    verification run ends, a run-settled hook compares paired replications (common random
+    numbers). The fix is **verified** when the 95% interval of the throughput gain is above zero
+    and the gain is at least 0.5%; otherwise it is **rejected** and kept with its measured
+    numbers. A failed or cancelled re-simulation can be verified again.
+  - Verification runs are left out of the default run list and `/analysis/latest`
+    (`?purpose=verification` lists them). All routes are in the OpenAPI spec.
+- Client:
+  - AI Analysis (`/ai-analysis?run=`): run picker and summary. A suggestions panel with
+    "Suggest fixes" (for the biggest disruption or a chosen shift), grouped Verified / Waiting
+    for verification / Rejected. A gain and its interval show only after re-simulation; before
+    that the card says the gain is unknown. "Verify by re-simulation", live status, "Apply as
+    new scenario". The chat beside the run streams answers into the conversation, with
+    suggested questions and Clear. Refreshed live by `ai:suggestion`.
+  - Command Center insight card: the best verified fix of the run with its gain, and a link to
+    AI Analysis (replaces the module 09 TODO).
+- Tests: shared 57, server 206 (chat streaming, grounding, persistence, errors mid-stream,
+  scope and roles, dropped fixes, a real gain verified and a no-effect fix rejected with the
+  same seeds, verification runs hidden from lists, apply with audit, paired-gain maths, the
+  Gemini request and SSE parsing, config), client 173 (verified/waiting/rejected, suggest,
+  verify, apply, roles, streamed chat, provider error, no runs).
+- Browser checks (throwaway Playwright script, 1440 px, seeded data, a screenshot per step,
+  deleted afterwards). All 8 pass: page with run, suggestions and chat; streamed grounded
+  answers; suggest; verify each fix to verified or rejected with its interval; apply creates a
+  scenario; the Command Center shows the verified fix; QC inspectors read only; light theme.
+  The review found a buffer fix "verified" at +1 units/h (+0.0%), a real but negligible gain.
+  Verification now also requires the gain to be at least 0.5%.
+
+**How to run**
+
+1. Optional: set `GEMINI_API_KEY` in `apps/server/.env` (see `.env.example`). Without it the
+   offline assistant answers.
+2. `npm run dev`, run a scenario in Simulation Runs, then open AI Analysis.
+3. `npm run check`; `npm run e2e`.
+
+**Known gaps**
+
+- Gemini is not exercised against the live API in tests (the request and stream format are
+  tested with a faked fetch). Claude, OpenAI and Ollama adapters are not written; the adapter
+  interface (`chat`, `proposeFixes`) is where they plug in.
+- A fix only changes machine parameters and buffers; batch order and rework routes are not
+  part of a fix.
+- Chat answers are plain text (no charts or links in answers).

@@ -16,3 +16,4 @@ export { InventoryItem, StockMovement, toItemDto, toMovementDto } from './Invent
 export { QcInspection, toInspectionDto } from './QcInspection.js';
 export { Notification, WorkOrder, toNotificationDto, toWorkOrderDto } from './WorkOrder.js';
 export { ProductionLog, Report, toProductionLogDto, toReportDto } from './Production.js';
+export { AiConversation, AiSuggestion, toMessageDto, toSuggestionDto } from './Ai.js';

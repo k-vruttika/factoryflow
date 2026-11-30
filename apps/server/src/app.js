@@ -45,6 +45,8 @@ import {
   createStockMovementsRouter,
 } from './routes/inventory.js';
 import { createJobQueue } from './jobs/queue.js';
+import { AI_MOUNT, createAiRouter } from './routes/ai.js';
+import { createAiAdapter } from './services/ai/adapters.js';
 import { createDocsRouter } from './routes/docs.js';
 import { buildOpenApiSpec } from './openapi.js';
 import { createMailer } from './services/mailer.js';
@@ -62,6 +64,7 @@ export function createApp({
   logger,
   mailer = createMailer(config, logger),
   jobs = createJobQueue({ config, logger }),
+  ai = createAiAdapter(config),
 }) {
   // Alerts (module 17) email through this app's mailer and link to APP_URL.
   configureNotifier({ mailer, config, logger });
@@ -86,7 +89,7 @@ export function createApp({
 
   const limiters = createRateLimiters(config);
   app.use(API_PREFIX, limiters.api);
-  app.use(API_PREFIX, createHealthRouter({ jobs }));
+  app.use(API_PREFIX, createHealthRouter({ jobs, ai }));
   app.use(
     API_PREFIX,
     createDocsRouter({ spec: buildOpenApiSpec({ version }), serveUi: config.API_DOCS }),
@@ -113,9 +116,11 @@ export function createApp({
   app.use(`${API_PREFIX}${ANALYTICS_MOUNT}`, createAnalyticsRouter({ config }));
   app.use(`${API_PREFIX}${REPORTS_MOUNT}`, createReportsRouter({ config }));
   app.use(`${API_PREFIX}${AUDIT_MOUNT}`, createAuditRouter({ config }));
+  app.use(`${API_PREFIX}${AI_MOUNT}`, createAiRouter({ config, jobs, ai, limiters }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
   app.locals.jobs = jobs;
+  app.locals.ai = ai;
   return app;
 }

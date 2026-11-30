@@ -82,6 +82,12 @@ import {
   simulationRunSchema,
   simulationRunSummarySchema,
   updateScenarioSchema,
+  aiChatQuerySchema,
+  aiChatSchema,
+  aiConversationSchema,
+  aiSuggestionSchema,
+  createSuggestionsSchema,
+  suggestionListQuerySchema,
 } from '@factoryflow/shared';
 import { REFRESH_COOKIE } from './services/sessions.js';
 
@@ -112,6 +118,8 @@ const components = {
     RunEvent: schema(runEventSchema),
     BottleneckShift: schema(bottleneckShiftSchema),
     RunBottleneck: schema(runBottleneckSchema),
+    AiSuggestion: schema(aiSuggestionSchema),
+    AiConversation: schema(aiConversationSchema),
     RunAnalysis: {
       type: 'object',
       properties: {
@@ -188,6 +196,65 @@ function op(tag, summary, opts = {}) {
       [status]: ok(okText, { type: 'object' }),
       ...Object.fromEntries(Object.entries(errors).map(([code, text]) => [code, err(text)])),
       ...common,
+    },
+  };
+}
+
+function aiPaths() {
+  const id = [['id', 'Suggestion id']];
+  const nf = { 404: 'Not found' };
+  return {
+    '/ai/chat': {
+      get: op('AI', 'Your conversation about a run', {
+        query: aiChatQuerySchema,
+        description: 'Messages of the signed-in user about this run, and which AI answers.',
+        errors: nf,
+      }),
+      post: op('AI', 'Ask about a finished run (streamed)', {
+        requestBody: aiChatSchema,
+        okText:
+          'text/event-stream: meta {runId, ai}, delta {text} per chunk, done {user, message} or error {code, message}',
+        description:
+          'Grounded in the run: KPIs with 95% intervals, machines, bottleneck shares and the longest cause-attributed shifts. Rate limited per user (AI_RATE_LIMIT_MAX).',
+        errors: { ...nf, 409: 'The run has not finished' },
+      }),
+      delete: op('AI', 'Clear your conversation about a run', {
+        query: aiChatQuerySchema,
+        status: 204,
+      }),
+    },
+    '/ai/suggestions': {
+      get: op('AI', 'AI fix suggestions', {
+        query: suggestionListQuerySchema,
+        description: 'Cursor pagination; filter by run, line or status.',
+      }),
+      post: op('AI', 'Propose fixes for a run', {
+        requestBody: createSuggestionsSchema,
+        status: 201,
+        description:
+          'Needs runSimulations. Fixes for the shift cause given, or the run biggest disruption. A fix may only change fields that address the cause, within realistic bounds; others are returned in dropped with the reasons. Gains are unknown until verified.',
+        errors: { ...nf, 409: 'The run has not finished', 502: 'The AI provider failed' },
+      }),
+    },
+    '/ai/suggestions/{id}': {
+      get: op('AI', 'One suggestion', { path: id, errors: nf }),
+    },
+    '/ai/suggestions/{id}/verify': {
+      post: op('AI', 'Verify a fix by re-simulation', {
+        path: id,
+        status: 202,
+        description:
+          'Needs runSimulations. Queues a verification run with the base run seed, replications and shift length. When it ends the fix is verified (95% interval of the paired throughput gain above zero) or rejected and kept; ai:suggestion goes to the plant.',
+        errors: { ...nf, 409: 'Already verifying, verified, rejected or applied' },
+      }),
+    },
+    '/ai/suggestions/{id}/apply': {
+      post: op('AI', 'Apply a verified fix as a new scenario', {
+        path: id,
+        description:
+          'Needs approveChanges. Creates a child scenario of the run scenario with the verified config. Audited.',
+        errors: { ...nf, 409: 'Not verified, or already applied' },
+      }),
     },
   };
 }
@@ -1346,6 +1413,7 @@ const paths = {
 
   // ---- orders and schedules (module 10), inventory (module 11) ----
   ...planningPaths(),
+  ...aiPaths(),
 
   // ---- analysis (module 06) ----
   '/analysis/shifts': {
@@ -1471,6 +1539,7 @@ export function buildOpenApiSpec({ version }) {
       { name: 'Analytics' },
       { name: 'Reports' },
       { name: 'Audit' },
+      { name: 'AI' },
       { name: 'Platform' },
     ],
     paths,

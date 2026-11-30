@@ -79,6 +79,10 @@ export default function RealtimeBridge() {
     // A shift was logged (module 12): OEE figures and the shift log change.
     const onProduction = () =>
       dispatch(baseApi.util.invalidateTags(['Oee', 'ProductionLogs', 'Audit']));
+    // An AI fix was proposed, verified, rejected or applied (module 09).
+    const onSuggestion = () =>
+      dispatch(baseApi.util.invalidateTags([{ type: 'Ai', id: 'SUGGESTIONS' }]));
+    socket.on(E.AI_SUGGESTION, onSuggestion);
     socket.on(E.WORKORDER_UPDATED, onWorkOrder);
     socket.on(E.WORKORDER_ASSIGNED, onWorkOrder);
     socket.on(E.MACHINE_STATUS, onMachine);
@@ -92,6 +96,7 @@ export default function RealtimeBridge() {
     socket.on(E.SCHEDULE_UPDATED, onSchedule);
     socket.on(E.INVENTORY_LOW_STOCK, onLowStock);
     return () => {
+      socket.off(E.AI_SUGGESTION, onSuggestion);
       socket.off(E.WORKORDER_UPDATED, onWorkOrder);
       socket.off(E.WORKORDER_ASSIGNED, onWorkOrder);
       socket.off(E.MACHINE_STATUS, onMachine);

@@ -2,8 +2,7 @@ import { Router } from 'express';
 import { isDbConnected } from '../db.js';
 import { version } from '../version.js';
 
-// TODO(Phase 9): also report the AI adapter (SYNOPSIS section 12).
-export function createHealthRouter({ jobs } = {}) {
+export function createHealthRouter({ jobs, ai } = {}) {
   const router = Router();
   router.get('/health', (_req, res) => {
     const dbOk = isDbConnected();
@@ -11,6 +10,7 @@ export function createHealthRouter({ jobs } = {}) {
       status: dbOk ? 'ok' : 'degraded',
       db: dbOk ? 'connected' : 'disconnected',
       ...(jobs && { jobs: jobs.state }),
+      ...(ai && { ai: { provider: ai.provider, model: ai.model } }),
       uptime: Math.round(process.uptime()),
       version,
     });

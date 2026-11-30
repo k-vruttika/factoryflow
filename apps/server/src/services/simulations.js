@@ -41,8 +41,22 @@ export function buildRunEvents(run, first) {
   return docs;
 }
 
+/**
+ * Called with the run when it reaches a final status (succeeded, failed, cancelled). The AI
+ * module settles fix verifications this way, without simulations depending on it.
+ */
+export const runSettledListeners = new Set();
+const FINAL = [RUN_STATUSES.SUCCEEDED, RUN_STATUSES.FAILED, RUN_STATUSES.CANCELLED];
+
 /** sim:status to the run's plant: every status change of a run. */
 export function announceStatus(run, extra = {}) {
+  if (FINAL.includes(run.status)) {
+    for (const listener of runSettledListeners) {
+      Promise.resolve()
+        .then(() => listener(run))
+        .catch(() => {});
+    }
+  }
   publishToPlant(run.plantId, SOCKET_EVENTS.SIM_STATUS, {
     runId: String(run._id),
     lineId: String(run.lineId),
@@ -248,6 +262,38 @@ export async function createRun(req, body, jobs) {
   }
   announceStatus(doc);
   return { run: doc, created: true };
+}
+
+/**
+ * Queue the re-simulation of an AI fix: the base run's seed, replications and shift length with
+ * the fixed config, so the comparison uses common random numbers (module 09).
+ */
+export async function createVerificationRun({ baseRun, config, suggestionId, userId, jobs }) {
+  const _id = new mongoose.Types.ObjectId();
+  const doc = {
+    _id,
+    plantId: baseRun.plantId,
+    lineId: baseRun.lineId,
+    scenarioId: baseRun.scenarioId,
+    scenarioName: `${baseRun.scenarioName} + AI fix`.slice(0, 120),
+    scenarioVersion: baseRun.scenarioVersion,
+    config,
+    seed: baseRun.seed,
+    replications: baseRun.replications,
+    shiftMinutes: baseRun.shiftMinutes,
+    status: RUN_STATUSES.QUEUED,
+    progress: { completed: 0, total: baseRun.replications },
+    purpose: 'verification',
+    suggestionId,
+    attempt: 1,
+    jobKey: jobKeyOf(_id, 1),
+    createdBy: userId,
+    queuedAt: new Date(),
+  };
+  await SimulationRun.create(doc);
+  await jobs.enqueue(doc);
+  announceStatus(doc);
+  return doc;
 }
 
 /** Cancel a queued or running run. Finished runs are a 409. */

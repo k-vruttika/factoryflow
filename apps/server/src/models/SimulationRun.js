@@ -32,6 +32,9 @@ const simulationRunSchema = new Schema(
     perReplication: { type: Schema.Types.Mixed, default: null },
     /** Bottleneck detection (module 06): replication 0's intervals, shares over replications. */
     bottleneck: { type: Schema.Types.Mixed, default: null },
+    /** verification: the re-simulation of an AI fix (module 09); not a scenario run. */
+    purpose: { type: String, enum: ['scenario', 'verification'], default: 'scenario' },
+    suggestionId: { type: Schema.Types.ObjectId, ref: 'AiSuggestion', default: null },
     attempt: { type: Number, required: true, default: 1 },
     jobKey: { type: String, required: true },
     idempotencyKey: { type: String, default: undefined },
@@ -79,6 +82,8 @@ export function toRunDto(r, { summary = false } = {}) {
     progress: { completed: r.progress?.completed ?? 0, total: r.progress?.total ?? r.replications },
     kpis: r.kpis ?? null,
     ci: r.ci ?? null,
+    purpose: r.purpose ?? 'scenario',
+    suggestionId: r.suggestionId ? String(r.suggestionId) : null,
     attempt: r.attempt,
     error: r.error ?? null,
     createdBy: userRef(r.createdBy),

@@ -130,6 +130,7 @@ export function createAnalysisRouter({ config }) {
       .findOne({
         status: RUN_STATUSES.SUCCEEDED,
         bottleneck: { $ne: null },
+        purpose: { $ne: 'verification' },
         ...(lineId && { lineId }),
       })
       .sort({ finishedAt: -1, _id: -1 })

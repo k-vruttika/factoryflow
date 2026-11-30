@@ -95,8 +95,21 @@ const envSchema = z
     JOB_POLL_INTERVAL: duration('1s', { min: 50, max: 60_000 }),
     /** Size of the worker-thread pool; also how many runs execute at once. */
     SIM_WORKERS: z.coerce.number().int().min(1).max(16).default(defaultSimWorkers),
+
+    // ---- AI assistant (module 09) ----
+    /** gemini or mock (offline, deterministic). Default: gemini when a key is set, else mock. */
+    AI_PROVIDER: z.enum(['mock', 'gemini']).optional(),
+    GEMINI_API_KEY: z.string().optional(),
+    GEMINI_MODEL: z.string().min(1).default('gemini-2.5-flash'),
+    AI_TIMEOUT: duration('60s', { min: 1000, max: 600_000 }),
+    /** AI requests (chat questions and fix proposals) per user per window. */
+    AI_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(60),
+    AI_RATE_LIMIT_WINDOW: duration('1h'),
   })
   .superRefine((env, ctx) => {
+    if (env.AI_PROVIDER === 'gemini' && !env.GEMINI_API_KEY) {
+      ctx.addIssue({ code: 'custom', path: ['GEMINI_API_KEY'], message: 'required for gemini' });
+    }
     if (env.MAIL_TRANSPORT === 'smtp' && !env.SMTP_HOST) {
       ctx.addIssue({ code: 'custom', path: ['SMTP_HOST'], message: 'required for smtp' });
     }
@@ -121,6 +134,7 @@ const envSchema = z
     ...env,
     COOKIE_SECURE: env.COOKIE_SECURE ?? env.NODE_ENV === 'production',
     API_DOCS: env.API_DOCS ?? env.NODE_ENV !== 'production',
+    AI_PROVIDER: env.AI_PROVIDER ?? (env.GEMINI_API_KEY ? 'gemini' : 'mock'),
   }));
 
 export class ConfigError extends Error {

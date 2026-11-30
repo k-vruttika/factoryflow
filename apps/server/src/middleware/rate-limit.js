@@ -30,6 +30,17 @@ export function createRateLimiters(config) {
       limit: config.REFRESH_RATE_LIMIT_MAX,
       message: 'Too many session refreshes. Wait a few minutes and try again.',
     }),
+    // AI questions and fix proposals: per signed-in user (they cost provider calls).
+    ai: rateLimit({
+      windowMs: config.AI_RATE_LIMIT_WINDOW,
+      limit: config.AI_RATE_LIMIT_MAX,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      keyGenerator: (req) => `user:${req.user?.id}`,
+      handler(req, res, next) {
+        next(new AppError(429, ERROR_CODES.RATE_LIMITED, 'Too many AI requests. Try again later.'));
+      },
+    }),
     // Everything under /api/v1: generous, stops runaway clients.
     api: limiter({
       windowMs: config.API_RATE_LIMIT_WINDOW,

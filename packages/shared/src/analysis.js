@@ -68,6 +68,7 @@ export const SOCKET_EVENTS = Object.freeze({
   NOTIFICATION_NEW: 'notification:new',
   PRODUCTION_LOGGED: 'production:logged',
   SCHEDULE_UPDATED: 'schedule:updated',
+  AI_SUGGESTION: 'ai:suggestion',
   // client → server (with an acknowledgement callback)
   LINE_WATCH: 'line:watch',
   LINE_UNWATCH: 'line:unwatch',

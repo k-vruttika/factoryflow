@@ -391,6 +391,8 @@ export const simulationListQuerySchema = listQuerySchema.extend({
   scenarioId: objectIdSchema.optional(),
   lineId: objectIdSchema.optional(),
   status: z.enum(RUN_STATUS_VALUES).optional(),
+  /** Default: scenario runs only (AI verification runs are listed with purpose=verification). */
+  purpose: z.enum(['scenario', 'verification']).default('scenario'),
   plantId: objectIdSchema.optional(),
 });
 
@@ -481,6 +483,9 @@ export const simulationRunSchema = z.object({
     .array(z.object({ seed: z.number().int(), kpis: z.record(z.string(), z.number()) }))
     .nullable(),
   config: z.object(configFields),
+  /** verification: a re-simulation of an AI fix (module 09). */
+  purpose: z.enum(['scenario', 'verification']),
+  suggestionId: objectIdSchema.nullable(),
   attempt: z.number().int(),
   error: z.string().nullable(),
   createdBy: userRefSchema,
