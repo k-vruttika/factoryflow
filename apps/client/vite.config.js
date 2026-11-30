@@ -6,6 +6,20 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
+/**
+ * A browser tab that navigates or closes aborts its Socket.IO connection; the proxy can still be
+ * writing to it. Without an error listener on both sockets that write error (ECONNABORTED,
+ * ECONNRESET, EPIPE) is uncaught and the whole dev server exits, which also broke npm run e2e.
+ */
+function quietSockets(proxy) {
+  const ignore = () => {};
+  proxy.on('proxyReqWs', (_proxyReq, _req, socket) => socket.on('error', ignore));
+  proxy.on('open', (proxySocket) => proxySocket.on('error', ignore));
+  proxy.on('error', (_err, _req, res) => {
+    if (res && typeof res.destroy === 'function') res.destroy();
+  });
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, here, 'VITE_');
   const apiTarget =
@@ -13,7 +27,7 @@ export default defineConfig(({ mode }) => {
   const proxy = {
     '/api': { target: apiTarget, changeOrigin: true },
     // Socket.IO (live progress, bottleneck shifts, presence).
-    '/socket.io': { target: apiTarget, changeOrigin: true, ws: true },
+    '/socket.io': { target: apiTarget, changeOrigin: true, ws: true, configure: quietSockets },
   };
 
   return {

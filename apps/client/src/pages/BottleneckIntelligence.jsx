@@ -27,6 +27,7 @@ import {
   useReplay,
 } from '../features/bottlenecks/parts.jsx';
 import { inputClass } from '../features/line-designer/parts.jsx';
+import { PredictionPanel } from '../features/bottlenecks/PredictionPanel.jsx';
 
 const pct = (x) => `${Math.round((x ?? 0) * 100)}%`;
 
@@ -351,6 +352,8 @@ export default function BottleneckIntelligence() {
           />
         </Panel>
       </div>
+
+      <PredictionPanel key={run.id} run={run} />
 
       <ShiftDrawer shiftId={shiftId} onClose={() => setShiftId(null)} stations={stations} />
       <p className="sr-only" aria-live="polite">

@@ -7,7 +7,7 @@ sections relevant to the current phase before writing code.
 
 ## Repo layout (npm workspaces monorepo)
 - apps/client          React 18 + Vite SPA (JavaScript, ESM)
-- apps/server          Node 20 + Express API (JavaScript, ESM)
+- apps/server          Node 22 + Express API (JavaScript, ESM)
 - packages/shared      Zod schemas, enums, constants shared by client and server
 - packages/sim-engine  Pure JS discrete-event simulation (no Node or DOM APIs)
 - docs/                SYNOPSIS.md (the plan), PROGRESS.md, results/

@@ -3,7 +3,7 @@
 # Sentry for the browser is optional and baked in at build time: --build-arg VITE_SENTRY_DSN=...
 
 # ---- build the web client ----
-FROM node:20-alpine AS client
+FROM node:22-alpine AS client
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/client/package.json apps/client/
@@ -19,7 +19,7 @@ ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN VITE_SENTRY_ENVIRONMENT=$VITE_SENTRY_ENVIRO
 RUN npm run build -w @factoryflow/client
 
 # ---- runtime: server production dependencies only ----
-FROM node:20-alpine
+FROM node:22-alpine
 ENV NODE_ENV=production PORT=4000
 WORKDIR /app
 COPY package.json package-lock.json ./

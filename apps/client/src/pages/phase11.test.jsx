@@ -142,7 +142,7 @@ describe('OEE analytics', () => {
     const rings = await screen.findByRole(
       'img',
       { name: 'OEE 81.7%: availability 94.3% × performance 88.4% × quality 98.1%' },
-      { timeout: 10_000 },
+      { timeout: 20_000 },
     );
     expect(rings).toBeInTheDocument();
     expect(screen.getByText('+1.7 pts')).toBeInTheDocument();
@@ -162,7 +162,7 @@ describe('OEE analytics', () => {
     const days = (Date.parse(q.get('to')) - Date.parse(q.get('from'))) / 86_400_000 + 1;
     expect(days).toBe(30);
     // The first test loads the page chunk and Recharts, which can take more than 5 s under load.
-  }, 20_000);
+  }, 30_000);
 
   test('the shift log shows the latest 10 shifts, with "Show all" for the period', async () => {
     const logs = Array.from({ length: 14 }, (_, i) =>

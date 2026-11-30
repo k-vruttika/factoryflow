@@ -30,6 +30,19 @@ export const analysisApi = baseApi.injectEndpoints({
       query: (runId) => `/analysis/runs/${runId}/playback`,
       providesTags: (_r, _e, runId) => [{ type: 'Analysis', id: `playback-${runId}` }],
     }),
+    /** Bottleneck prediction (module 07): the line's model, training, a run's predictions. */
+    getPredictionModel: build.query({
+      query: (lineId) => ({ url: '/predictions/models', params: { lineId } }),
+      providesTags: (_r, _e, lineId) => [{ type: 'Prediction', id: `model-${lineId}` }],
+    }),
+    trainPrediction: build.mutation({
+      query: (lineId) => ({ url: '/predictions/models', method: 'POST', body: { lineId } }),
+      invalidatesTags: ['Prediction'],
+    }),
+    getRunPrediction: build.query({
+      query: (runId) => `/predictions/runs/${runId}`,
+      providesTags: (_r, _e, runId) => [{ type: 'Prediction', id: `run-${runId}` }, 'Prediction'],
+    }),
     getShift: build.query({
       query: (id) => `/analysis/shifts/${id}`,
       transformResponse: (body) => body.shift,
@@ -43,4 +56,7 @@ export const {
   useListShiftsInfiniteQuery,
   useGetShiftQuery,
   useGetPlaybackQuery,
+  useGetPredictionModelQuery,
+  useTrainPredictionMutation,
+  useGetRunPredictionQuery,
 } = analysisApi;

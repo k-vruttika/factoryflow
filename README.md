@@ -11,14 +11,15 @@ Project: MCA, RV College of Engineering, Bengaluru. Course: Full Stack Applicati
 | Path                  | What                                                    |
 | --------------------- | ------------------------------------------------------- |
 | `apps/client`         | React 18 + Vite SPA                                     |
-| `apps/server`         | Node 20 + Express API                                   |
+| `apps/server`         | Node 22 + Express API                                   |
 | `packages/shared`     | Zod schemas, enums and constants used by both           |
 | `packages/sim-engine` | Pure JS discrete-event simulation                       |
 | `docs/`               | `PROGRESS.md` and results (`SYNOPSIS.md` is local only) |
 
 ## Prerequisites
 
-- Node.js 20 or newer (`.nvmrc` pins 20; with nvm: `nvm use`)
+- Node.js 22 LTS (`.nvmrc` pins 22; with nvm: `nvm use`). Vitest 5 needs Node 22 or newer, and
+  Node 24 on Windows can crash the Vite dev server during `npm run e2e`, so use 22.
 - npm 10+ (comes with Node)
 - A MongoDB Atlas cluster (replica set) **or** Docker for the local replica set below
 

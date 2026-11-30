@@ -83,6 +83,19 @@ export default function RealtimeBridge() {
     const onSuggestion = () =>
       dispatch(baseApi.util.invalidateTags([{ type: 'Ai', id: 'SUGGESTIONS' }]));
     socket.on(E.AI_SUGGESTION, onSuggestion);
+    // Bottleneck prediction (module 07): a model was trained, or a finished run has warnings.
+    const onModel = () => dispatch(baseApi.util.invalidateTags(['Prediction']));
+    const onPredictionAlert = ({ alerts, horizonMin }) => {
+      dispatch(baseApi.util.invalidateTags(['Prediction']));
+      const first = alerts?.[0];
+      if (!first) return;
+      toastRef.current({
+        title: `Early warning: ${first.machineCode} likely to become the bottleneck`,
+        description: `${first.cause} · ${Math.round(first.probability * 100)}% · up to ${horizonMin} min ahead (simulated)`,
+      });
+    };
+    socket.on(E.PREDICTION_MODEL, onModel);
+    socket.on(E.PREDICTION_ALERT, onPredictionAlert);
     socket.on(E.WORKORDER_UPDATED, onWorkOrder);
     socket.on(E.WORKORDER_ASSIGNED, onWorkOrder);
     socket.on(E.MACHINE_STATUS, onMachine);
@@ -97,6 +110,8 @@ export default function RealtimeBridge() {
     socket.on(E.INVENTORY_LOW_STOCK, onLowStock);
     return () => {
       socket.off(E.AI_SUGGESTION, onSuggestion);
+      socket.off(E.PREDICTION_MODEL, onModel);
+      socket.off(E.PREDICTION_ALERT, onPredictionAlert);
       socket.off(E.WORKORDER_UPDATED, onWorkOrder);
       socket.off(E.WORKORDER_ASSIGNED, onWorkOrder);
       socket.off(E.MACHINE_STATUS, onMachine);

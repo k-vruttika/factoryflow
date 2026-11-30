@@ -1285,3 +1285,70 @@ deploy `render.yaml` on Render with MongoDB Atlas.
 
 - Not deployed to a live Render account from here (needs your Render, Atlas and SMTP accounts).
 - Production needs a real SMTP server (invites and password resets go by email).
+
+## Phase 16 — Bottleneck Prediction (07) and toolchain fixes
+
+**Built**
+
+- Prediction model (module 07, SYNOPSIS 9.3), one per line:
+  - A TensorFlow.js network (pure-JS CPU backend, no native build: same on Windows, Ubuntu and
+    Alpine) with two heads, the bottleneck machine 10 minutes ahead and its cause.
+  - Input: the last 10 minutes of every machine (dominant state, queue, output against rated
+    speed), plus the current bottleneck and how long it has held. The same feature builder
+    reads stored runs and the live tick format.
+  - Trained in a worker thread on the line's finished runs (newest 40 with the same machines,
+    25% held out) and stored as JSON in the GridFS bucket `models`. `predictionModels` keeps
+    the stations, sizes and hold-out metrics; the last 3 models are kept.
+- `POST /predictions/models` trains now (runSimulations; 409 under 3 runs or while training).
+  The Agenda job `prediction.retrain` (01:00 UTC) retrains lines with new runs.
+  `GET /predictions/models` returns the model and the runs available. `GET /predictions/runs/:id`
+  returns per-minute predictions and early warnings, stored in `predictions` per run and model.
+- Early warnings: a machine other than the current bottleneck predicted at 50% or more, once
+  per machine while the same bottleneck holds (10-minute cooldown). Each warning is checked
+  against what happened (did that machine take over within the horizon plus 5 minutes, and
+  how many minutes ahead). When a run finishes on a line with a model, it is predicted, and
+  `prediction:alert` goes to the plant (toast). `prediction:model` refreshes views.
+- Bottleneck Intelligence, Prediction panel:
+  - the model, with accuracy and cause accuracy against the no-prediction baseline, shifts
+    warned and mean lead;
+  - Train or Retrain;
+  - the run's early warnings with outcome.
+- Measured on the seeded line (14 training runs, 4 held out):
+  - next bottleneck right 88.7% vs 89.6% for "the current bottleneck stays"; cause 86.1% vs
+    87.6%;
+  - warnings: 5, 40% came true, mean lead 5.4 min; 2 of 22 shifts were warned in advance.
+  - Adding the current bottleneck and hold time as features raised warning precision from
+    31% to 40–50% and the lead from 3.4 to about 5 minutes. One warning per episode removed
+    repeated warnings for the same takeover; it also cut how many shifts get warned.
+- Toolchain fixes (the e2e failures in Phase 15):
+  - Node is now pinned to 22 LTS (`.nvmrc`, `engines`, both Dockerfiles, README,
+    CLAUDE.md/AGENTS.md). Vitest 5 needs Node 22 or newer, so the client tests could not run
+    on the pinned 20.
+  - The Vite dev proxy crashed whenever a browser tab dropped its Socket.IO connection
+    mid-write (uncaught `write ECONNABORTED`, on any Node version). `vite.config.js` now
+    handles errors on both sides of proxied WebSockets. The last e2e run logged 88 such aborts
+    and the dev server stayed up.
+  - Node 24 on Windows separately has a native libuv crash (0xC0000409) in the same path that
+    project code cannot catch: use Node 22.
+  - The first OEE Analytics test gets 20 s for its first render (it timed out under full-suite
+    load on Node 22).
+- Tests:
+  - server 220: features and labels, warnings per episode and their outcome, training on real
+    runs with GridFS storage, run predictions, automatic prediction on finish, scope, roles,
+    too few runs;
+  - client 176: panel metrics against the baseline, warnings table, train and retrain, roles.
+- Browser check (throwaway script, 1440 px, seeded data, Node 22). All 3 pass: train from the
+  page (12 runs of history queued first); the run's warnings with outcomes; a new run is
+  predicted when it finishes and the early-warning toast appears.
+
+**How to run**
+
+Use Node 22 (`nvm use`). Run a line several times, then Bottleneck Intelligence → Train model.
+
+**Known gaps**
+
+- With little history the model does not beat "the bottleneck stays" on exact next-machine
+  accuracy; its value is the early warnings, which are still sparse. More runs per line (only
+  replication 1 is stored per run) should help.
+- Predictions are made once a run finishes, so warnings run in simulated time; there is no
+  live plant data feed.

@@ -89,6 +89,8 @@ import {
   createSuggestionsSchema,
   suggestionListQuerySchema,
   searchQuerySchema,
+  predictionModelQuerySchema,
+  trainPredictionSchema,
 } from '@factoryflow/shared';
 import { REFRESH_COOKIE } from './services/sessions.js';
 
@@ -235,6 +237,29 @@ function aiPaths() {
         description:
           'Needs runSimulations. Fixes for the shift cause given, or the run biggest disruption. A fix may only change fields that address the cause, within realistic bounds; others are returned in dropped with the reasons. Gains are unknown until verified.',
         errors: { ...nf, 409: 'The run has not finished', 502: 'The AI provider failed' },
+      }),
+    },
+    '/predictions/models': {
+      get: op('Prediction', 'The line prediction model', {
+        query: predictionModelQuerySchema,
+        description:
+          'The newest model with its hold-out metrics (machine and cause accuracy against the no-prediction baseline, alert precision, shifts warned, mean lead time), and how many finished runs it can learn from.',
+        errors: { 404: 'Line not found' },
+      }),
+      post: op('Prediction', 'Train the line prediction model now', {
+        requestBody: trainPredictionSchema,
+        status: 201,
+        description:
+          'Needs runSimulations. TensorFlow.js in a worker thread on the line finished runs (25% held out); the network is stored in GridFS. The Agenda job prediction.retrain does this nightly for lines with new runs.',
+        errors: { 404: 'Line not found', 409: 'Too few finished runs, or already training' },
+      }),
+    },
+    '/predictions/runs/{id}': {
+      get: op('Prediction', 'Predictions and early warnings for a finished run', {
+        path: [['id', 'Run id']],
+        description:
+          'Per minute: the machine predicted to be the bottleneck HORIZON minutes ahead, with probability and cause; alerts checked against what happened (lead time). Stored per run and model; prediction:alert goes to the plant when a run finishes.',
+        errors: { 404: 'Run or model not found', 409: 'Run not finished, or different machines' },
       }),
     },
     '/search': {
@@ -1548,6 +1573,7 @@ export function buildOpenApiSpec({ version }) {
       { name: 'Reports' },
       { name: 'Audit' },
       { name: 'AI' },
+      { name: 'Prediction' },
       { name: 'Platform' },
     ],
     paths,
