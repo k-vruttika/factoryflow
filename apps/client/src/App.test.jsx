@@ -13,6 +13,7 @@ const BUILT = [
   'factory-3d',
   'inventory',
   'orders-schedule',
+  'qc-station',
   'line-designer',
   'products',
   'simulation-runs',

@@ -16,6 +16,7 @@ import { SCENARIOS_MOUNT, createScenariosRouter } from './routes/scenarios.js';
 import { SIMULATIONS_MOUNT, createSimulationsRouter } from './routes/simulations.js';
 import { ANALYSIS_MOUNT, createAnalysisRouter } from './routes/analysis.js';
 import { ORDERS_MOUNT, createOrdersRouter } from './routes/orders.js';
+import { QC_MOUNT, TRACE_MOUNT, createQcRouter, createTraceRouter } from './routes/qc.js';
 import { SCHEDULES_MOUNT, createSchedulesRouter } from './routes/schedules.js';
 import {
   INVENTORY_MOUNT,
@@ -80,6 +81,8 @@ export function createApp({
   app.use(`${API_PREFIX}${SCHEDULES_MOUNT}`, createSchedulesRouter({ config, jobs }));
   app.use(`${API_PREFIX}${INVENTORY_MOUNT}`, createInventoryRouter({ config }));
   app.use(`${API_PREFIX}${STOCK_MOVEMENTS_MOUNT}`, createStockMovementsRouter({ config }));
+  app.use(`${API_PREFIX}${QC_MOUNT}`, createQcRouter({ config }));
+  app.use(`${API_PREFIX}${TRACE_MOUNT}`, createTraceRouter({ config }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

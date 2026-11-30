@@ -68,3 +68,16 @@ test('parseDuration', () => {
   expect(parseDuration('1h')).toBe(3_600_000);
   expect(Number.isNaN(parseDuration('1 week'))).toBe(true);
 });
+
+test('blank values mean "not set", so .env.example works as copied', () => {
+  const config = loadConfig({
+    ...base,
+    SIM_WORKERS: '',
+    SMTP_HOST: '',
+    SEED_PASSWORD: '  ',
+    JOB_POLL_INTERVAL: '',
+  });
+  expect(config.SIM_WORKERS).toBeGreaterThanOrEqual(1);
+  expect(config.SMTP_HOST).toBeUndefined();
+  expect(() => loadConfig({ ...base, MONGODB_URI: '' })).toThrow(ConfigError);
+});

@@ -60,6 +60,8 @@ export const SOCKET_EVENTS = Object.freeze({
   PRESENCE_JOIN: 'presence:join',
   PRESENCE_LEAVE: 'presence:leave',
   INVENTORY_LOW_STOCK: 'inventory:lowStock',
+  QC_REJECT_RATE: 'qc:rejectRate',
+  QC_INSPECTION: 'qc:inspection',
   SCHEDULE_UPDATED: 'schedule:updated',
   // client → server (with an acknowledgement callback)
   LINE_WATCH: 'line:watch',

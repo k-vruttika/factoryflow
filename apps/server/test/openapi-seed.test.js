@@ -18,6 +18,7 @@ import {
   createInventoryRouter,
   createStockMovementsRouter,
 } from '../src/routes/inventory.js';
+import { QC_MOUNT, TRACE_MOUNT, createQcRouter, createTraceRouter } from '../src/routes/qc.js';
 import { healthRouter } from '../src/routes/health.js';
 import { createRateLimiters } from '../src/middleware/rate-limit.js';
 import {
@@ -72,6 +73,8 @@ describe('OpenAPI', () => {
       ...routesOf(createSchedulesRouter(deps), SCHEDULES_MOUNT),
       ...routesOf(createInventoryRouter(deps), INVENTORY_MOUNT),
       ...routesOf(createStockMovementsRouter(deps), STOCK_MOVEMENTS_MOUNT),
+      ...routesOf(createQcRouter(deps), QC_MOUNT),
+      ...routesOf(createTraceRouter(deps), TRACE_MOUNT),
     ];
     const res = await request(app).get('/api/v1/openapi.json');
     expect(res.status).toBe(200);

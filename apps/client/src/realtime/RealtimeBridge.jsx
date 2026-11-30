@@ -67,12 +67,27 @@ export default function RealtimeBridge() {
       });
     };
 
+    // QC: a new inspection refreshes QC data; a batch put on hold is an alert for everyone.
+    const onInspection = () => dispatch(baseApi.util.invalidateTags(['Qc']));
+    const onRejectRate = ({ batchCode, rate, limit, hold }) => {
+      dispatch(baseApi.util.invalidateTags(['Qc', 'Schedule']));
+      if (!hold) return;
+      toastRef.current({
+        title: `QC hold on ${batchCode}`,
+        description: `Reject rate ${(rate * 100).toFixed(1)}% is above the ${(limit * 100).toFixed(0)}% limit.`,
+        tone: 'alert',
+      });
+    };
+    socket.on(E.QC_INSPECTION, onInspection);
+    socket.on(E.QC_REJECT_RATE, onRejectRate);
     socket.on(E.SIM_PROGRESS, onProgress);
     socket.on(E.SIM_STATUS, onStatus);
     socket.on(E.BOTTLENECK_DETECTED, onDetected);
     socket.on(E.SCHEDULE_UPDATED, onSchedule);
     socket.on(E.INVENTORY_LOW_STOCK, onLowStock);
     return () => {
+      socket.off(E.QC_INSPECTION, onInspection);
+      socket.off(E.QC_REJECT_RATE, onRejectRate);
       socket.off(E.SIM_PROGRESS, onProgress);
       socket.off(E.SIM_STATUS, onStatus);
       socket.off(E.BOTTLENECK_DETECTED, onDetected);

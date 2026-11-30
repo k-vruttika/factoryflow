@@ -16,6 +16,7 @@ function crumbsFor(pathname) {
   if (EXTRA[pathname]) return EXTRA[pathname];
   if (pathname === '/products/new') return ['Products', 'New product'];
   if (pathname.startsWith('/simulation-runs/runs/')) return ['Simulation Runs', 'Run'];
+  if (pathname.startsWith('/trace/')) return ['QC Station', 'Trace'];
   if (pathname.startsWith('/simulation-runs/scenarios/')) {
     return ['Simulation Runs', 'Scenarios', 'Scenario'];
   }

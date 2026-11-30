@@ -1,5 +1,5 @@
 import { fetchBaseQuery } from '@reduxjs/toolkit/query/react';
-import { credentialsReceived, loggedOut } from './authSlice.js';
+import { credentialsReceived, lastUser, loggedOut, offlineSession } from './authSlice.js';
 
 // Absolute URL so fetch works in browsers, the Vite proxy and jsdom alike.
 export const API_PREFIX = '/api/v1';
@@ -45,8 +45,13 @@ export function refreshSession(api) {
     rawBaseQuery({ url: '/auth/refresh', method: 'POST' }, api, {}),
   )
     .then((result) => {
+      const offline = ['FETCH_ERROR', 'TIMEOUT_ERROR'].includes(result.error?.status);
+      const known = offline && api.getState().auth?.status !== 'authenticated' ? lastUser() : null;
       if (result.data) {
         api.dispatch(credentialsReceived(result.data));
+      } else if (known) {
+        // No network at start-up: keep the last user's pages (offline QC station) until it returns.
+        api.dispatch(offlineSession(known));
       } else {
         const code = result.error?.data?.error?.code;
         api.dispatch(loggedOut(code === 'TOKEN_REUSED' ? 'reused' : null));

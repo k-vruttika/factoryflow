@@ -14,6 +14,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { Link } from 'react-router-dom';
 import { GripVertical } from 'lucide-react';
 import { PRODUCT_TYPE_LABELS } from '@factoryflow/shared';
 import { Badge } from '../../components/ui';
@@ -80,6 +81,10 @@ function Row({ batch, index, range, canEdit, reservation, overlay = false }) {
           <span className="font-mono text-2xs">{batch.code}</span>
           {batch.late && <Badge tone="bottleneck">Late</Badge>}
           {reservation === 'reserved' && <Badge tone="good">Packaging</Badge>}
+          {batch.qc?.hold && <Badge tone="bottleneck">QC hold</Badge>}
+          <Link to={`/trace/${batch.id}`} className="text-2xs text-muted underline">
+            Trace
+          </Link>
         </p>
         <p className="truncate text-2xs text-muted">
           {batch.productName} · {batch.quantity.toLocaleString()} ·{' '}

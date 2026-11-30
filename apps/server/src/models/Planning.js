@@ -107,6 +107,18 @@ const batchSchema = new Schema(
     end: { type: Date, default: null },
     changeoverMin: { type: Number, default: 0 },
     status: { type: String, enum: ['planned', 'done', 'cancelled'], default: 'planned' },
+    /** QC summary (module 15), kept in step with qcInspections inside the same transaction. */
+    qc: {
+      inspected: { type: Number, default: 0 },
+      passed: { type: Number, default: 0 },
+      reworked: { type: Number, default: 0 },
+      scrapped: { type: Number, default: 0 },
+      scrapCostPaise: { type: Number, default: 0 },
+      /** Reject rate above the limit: the batch is held until a manager releases it. */
+      hold: { type: Boolean, default: false },
+      holdAt: { type: Date, default: null },
+      holdRate: { type: Number, default: null },
+    },
   },
   { timestamps: true },
 );
@@ -133,6 +145,16 @@ export function toBatchDto(b) {
     changeoverMin: b.changeoverMin ?? 0,
     late: Boolean(b.end && b.dueDate && new Date(b.end) > new Date(b.dueDate)),
     status: b.status,
+    qc: {
+      inspected: b.qc?.inspected ?? 0,
+      passed: b.qc?.passed ?? 0,
+      reworked: b.qc?.reworked ?? 0,
+      scrapped: b.qc?.scrapped ?? 0,
+      scrapCostPaise: b.qc?.scrapCostPaise ?? 0,
+      hold: Boolean(b.qc?.hold),
+      holdAt: iso(b.qc?.holdAt),
+      holdRate: b.qc?.holdRate ?? null,
+    },
   };
 }
 

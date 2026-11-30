@@ -30,14 +30,24 @@ export function AuthBootstrap() {
   useEffect(() => {
     if (status === 'unknown') restore();
   }, [status, restore]);
+  // Started offline: restore the real session as soon as the network is back.
+  useEffect(() => {
+    if (status !== 'offline') return undefined;
+    const back = () => restore();
+    window.addEventListener('online', back);
+    return () => window.removeEventListener('online', back);
+  }, [status, restore]);
   return status === 'unknown' ? <SessionSplash /> : <Outlet />;
 }
+
+/** Signed in (or the last user, offline). Anonymous visitors go to /login and come back. */
+const SIGNED_IN = ['authenticated', 'offline'];
 
 /** Signed-in area. Anonymous visitors go to /login and come back afterwards. */
 export function RequireAuth({ children }) {
   const status = useSelector(selectAuthStatus);
   const location = useLocation();
-  if (status !== 'authenticated') {
+  if (!SIGNED_IN.includes(status)) {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
   return children ?? <Outlet />;
@@ -55,7 +65,7 @@ export function PublicOnly({ children }) {
   const status = useSelector(selectAuthStatus);
   const user = useSelector(selectCurrentUser);
   const location = useLocation();
-  if (status === 'authenticated') {
+  if (SIGNED_IN.includes(status)) {
     return <Navigate to={afterLoginPath(location.state?.from, user?.role)} replace />;
   }
   return children ?? <Outlet />;

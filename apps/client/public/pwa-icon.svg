@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- App icon (PWA manifest). Graphite background, a line of machines, the bottleneck in orange. -->
+  <rect width="512" height="512" rx="96" fill="#101112"/>
+  <rect x="64" y="300" width="384" height="24" rx="6" fill="#2a2e31"/>
+  <rect x="80" y="196" width="96" height="104" rx="12" fill="#8a9196"/>
+  <rect x="208" y="156" width="96" height="144" rx="12" fill="#ff6b2c"/>
+  <rect x="336" y="196" width="96" height="104" rx="12" fill="#8a9196"/>
+  <circle cx="256" cy="120" r="14" fill="#d5ff55"/>
+</svg>

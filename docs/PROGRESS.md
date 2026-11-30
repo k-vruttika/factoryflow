@@ -807,4 +807,117 @@ See README.md. In short: `npm install`, create `apps/server/.env` from `.env.exa
   calendar (they run around the clock).
 - Packaging is consumed when an order is completed, not per simulated run.
 - Purchase orders are not created from the reorder list (it is a list to act on).
-- `npm run e2e` has still not been run on this computer (Docker is not installed yet).
+- `npm run e2e` was not run during this phase (no Docker yet); it ran in Phase 9: 19/19.
+
+## Phase 9 — Quality Control and Traceability (15)
+
+**Built**
+
+- Shared (`qc.js`): the checks per product type, taken from the product's QC limits (liquid:
+  fill volume, label offset, seal, barcode if required; solid: weight, batch code and expiry if
+  asked, barcode; powder: weight, seal and print if asked, barcode); `evaluateUnit` (measurements
+  inside limits, inclusive; flags must pass; a missing value fails), `decideResult` (pass;
+  first fail rework; second fail scrap), `rejectRate` (rework and scrap over the latest 50
+  inspections), the 5% limit with a minimum of 20 units; inspection, sync and list schemas
+  (`clientId` must be a UUID). Socket events `qc:inspection` and `qc:rejectRate`.
+- Server:
+  - `qcInspections`: plant, `clientId` (unique per plant, so offline syncs are idempotent),
+    batch, order, line, product, unit, attempt (unique per batch and unit), checks, failed
+    checks, result, scrap cost, inspector, inspected-at time from the device, source (online or
+    sync). Batches carry a QC summary (inspected, passed, reworked, scrapped, scrap cost) and a
+    QC hold.
+  - Recording decides the result on the server from the product limits and the unit's history,
+    refuses units already passed or scrapped (409), and writes the inspection and the batch
+    counters in one transaction; a scrapped unit's sale price is logged as its cost. Two
+    stations inspecting the same unit at once: one wins (unique index). Above 5% rejects (latest
+    50, at least 20 units) the batch goes on QC hold once and `qc:rejectRate` is sent to the
+    plant (in-app and email notifications to the QC inspector and plant manager are module 17,
+    TODO in `services/qc.js`).
+  - Routes (plant-scoped, in OpenAPI under Quality; record: recordQc; read: viewDashboards;
+    release: manageOrders, audited): `GET /qc/batches` (with the product checks and limits so
+    the station can judge units offline, and the reject rate), `POST /qc/inspections`,
+    `POST /qc/inspections/sync` (up to 200, in time order, each created, duplicate or rejected
+    with the reason), `GET /qc/inspections`, `POST /qc/batches/:batchId/release-hold`,
+    `GET /trace/:batchId` (order, product, line and machine path, QC summary and reject rate,
+    units with every attempt, packaging consumed from the ledger, simulated shifts pointing at
+    the batch).
+  - Config: a blank value in `.env` now means "not set" (the copied `.env.example` with
+    `SIM_WORKERS=` used to fail to start).
+- Client:
+  - QC Station (`/qc-station`): line and batch pickers, large inputs and Pass/Fail buttons, the
+    measurement ranges shown, a live verdict (pass, rework, or scrap on a unit's second fail),
+    unit ids continuing from the batch's history (U-0001, U-0002…), a re-inspect list, reject
+    rate meter with the 5% limit, counts, QC hold banner (an admin can release it there),
+    recent inspections, trace link, and English/Kannada labels (kept per browser).
+  - Offline: a recording that cannot reach the server goes to an IndexedDB queue (memory when
+    IndexedDB is missing) with its clientId; Online/Offline badge, "N waiting to sync" and Sync
+    now; the queue syncs on reconnect and every 20 s; refused items are listed. Queued units
+    show in the recent list, judged locally.
+  - PWA (vite-plugin-pwa 2.0.0): manifest and icon; the app shell is precached; lines, QC
+    batches and inspections are cached network-first; `vite preview` proxies the API like the
+    dev server. Started without a network, the last signed-in user (name, role and plant only,
+    no token, forgotten on sign-out) gets their pages; the real session is restored when the
+    network returns.
+  - Trace (`/trace/:batchId`): QR code (inline SVG, light ground in both themes) linking to the
+    page, print button, QC tiles, order, machine path, units with their attempt history and
+    failed checks, packaging used, simulated shifts; a plant manager releases a QC hold here.
+  - Live: a new inspection refreshes QC data; a QC hold shows an alert toast; the Gantt board
+    shows a QC hold badge and a Trace link per batch.
+- Tests: shared 43, server 176 (pass/rework/scrap and costs, idempotency, sync order,
+  duplicates and refusals, the hold and its release, the race on one unit, roles and scope,
+  station batches, the trace; blank config values), client 144 (live verdict and recording,
+  offline queue and sync, network failure queues, refused sync shown, hold banner and release,
+  Kannada, re-inspect, unit ids following the history, live hold alert, the trace page,
+  release from the trace page, starting offline with and without a remembered user, the user
+  remembered without a token and forgotten on sign-out). E2E: 19/19, run on this computer for
+  the first time (Docker Desktop installed, `apps/server/.env` created from the example for the
+  local Docker Mongo).
+- Browser checks (throwaway Playwright script, 1440 px, seeded data on the Docker Mongo, a
+  screenshot per step, deleted afterwards). All pass:
+  1. A unit passes; another fails (rework) and, picked from the re-inspect list, fails again
+     and is scrapped.
+  2. The station in Kannada.
+  3. With the network cut, three inspections wait ("3 waiting to sync") and sync when it
+     returns.
+  4. Syncing the same three again: all duplicates, nothing new stored.
+  5. 18 passes and 2 fails on a batch: QC hold; the manager's open schedule gets the alert and
+     a QC hold badge; the station shows the hold banner.
+  6. The trace page from the schedule's Trace link: QR code, machine path M01→M05, a unit's
+     rework; the manager releases the hold.
+  7. The QR code is a full SVG for the trace URL.
+  8. The production build (service worker) with the network off: the QC Station loads, with
+     the batch list and recent inspections from the cache, and continues at U-0006.
+  9. Station and trace in the light theme.
+
+  The review found and fixed: a successful recording was reported as refused (the server's
+  status overwrote the station's); the unit id suggestion was fixed when the form opened, before
+  the history loaded (online on a slow connection, and always offline); starting offline sent
+  the user to sign in; the unit field's label included its hint; the verdict lacked a space; the
+  trace table's unit column was empty and its breadcrumb said "Not found"; the batch picker cut
+  off "QC hold"; plant managers (who cannot open the station) had nowhere to release a hold.
+
+**How to run**
+
+1. `npm install` (adds `qrcode` and `vite-plugin-pwa`).
+2. `docker compose up -d mongo`; `apps/server/.env` from `.env.example` (for Docker:
+   `MONGODB_URI=mongodb://localhost:27017/factoryflow?replicaSet=rs0&directConnection=true`).
+3. `npm run seed`, `npm run dev`. Schedule an order (Orders and Schedule), then sign in as
+   `qc@factoryflow.local` and open QC Station. Open a batch's Trace from the schedule.
+4. Offline app: `npm run build -w @factoryflow/client`, then
+   `npm run preview -w @factoryflow/client` (port 4173, API proxied to 4000); open the QC
+   Station once online, then go offline and reload.
+5. `npm run check`; `npm run e2e`.
+
+**Known gaps**
+
+- QC hold alerts are a toast to everyone in the plant; per-user notifications and email are
+  module 17. A hold does not pause the simulated or scheduled line.
+- Offline, only the QC station's data is cached; other pages show their error states. A unit
+  inspected on two offline stations at once is refused for the second when it syncs (listed).
+- The QR code page needs sign-in (it is not a public trace page).
+- Reject rates from QC are not yet fed into scenarios as reject rates (a later phase could offer
+  "use measured reject rate").
+- `npm audit`: a moderate advisory in `glob`, used only by build and test tooling (Jest,
+  workbox-build); nothing of it ships in the app.
+- One e2e run failed to start its API right after the full test suite (once; the next three
+  runs passed), probably memory pressure with Docker Desktop running.

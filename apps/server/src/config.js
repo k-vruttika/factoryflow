@@ -133,7 +133,12 @@ export class ConfigError extends Error {
 
 /** Validate environment variables. Throws ConfigError so the caller can fail fast. */
 export function loadConfig(env = process.env) {
-  const result = envSchema.safeParse(env);
+  // A blank line in .env (SIM_WORKERS=, SMTP_HOST=) means "not set": the default applies.
+  // Without this, .env.example copied as it is fails (an empty number reads as 0).
+  const given = Object.fromEntries(
+    Object.entries(env).filter(([, v]) => !(typeof v === 'string' && v.trim() === '')),
+  );
+  const result = envSchema.safeParse(given);
   if (!result.success) throw new ConfigError(result.error.issues);
   return result.data;
 }

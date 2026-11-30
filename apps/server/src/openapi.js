@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import {
   acceptInviteSchema,
+  inspectionInputSchema,
+  inspectionListQuerySchema,
+  qcBatchesQuerySchema,
+  syncInspectionsSchema,
   adjustmentSchema,
   createItemSchema,
   createOrderSchema,
@@ -321,6 +325,45 @@ function planningPaths() {
         requestBody: adjustmentSchema,
         status: 201,
         errors: { ...nf, 409: 'Below what is reserved' },
+      }),
+    },
+    '/qc/batches': {
+      get: op('Quality', 'Batches the QC station can inspect', {
+        query: qcBatchesQuerySchema,
+        description:
+          'Planned batches and those finished in the last two weeks, with the product QC limits and checks so the station can judge units offline, and the current reject rate.',
+      }),
+    },
+    '/qc/inspections': {
+      get: op('Quality', 'List inspections', { query: inspectionListQuerySchema }),
+      post: op('Quality', 'Record one inspection', {
+        requestBody: inspectionInputSchema,
+        status: 201,
+        description:
+          'Needs recordQc. The server decides the result from the product QC limits and the unit history: pass, rework on the first fail, scrap on the second (its sale value logged as scrap cost). Inspection and batch counters in one transaction. A repeated clientId returns 200 with status duplicate. Above a 5% reject rate (last 50, at least 20 units) the batch goes on QC hold and qc:rejectRate is emitted.',
+        errors: { ...nf, 409: 'Unit already passed or scrapped, or batch cancelled' },
+      }),
+    },
+    '/qc/inspections/sync': {
+      post: op('Quality', 'Sync an offline queue', {
+        requestBody: syncInspectionsSchema,
+        description:
+          'Up to 200 inspections, applied in inspectedAt order, each on its own. Results per clientId: created, duplicate (already synced) or rejected (with the reason).',
+      }),
+    },
+    '/qc/batches/{batchId}/release-hold': {
+      post: op('Quality', 'Release a QC hold', {
+        path: [['batchId', 'Batch id']],
+        description: manage + ' Audited.',
+        errors: { ...nf, 409: 'Not on hold' },
+      }),
+    },
+    '/trace/{batchId}': {
+      get: op('Quality', 'Trace a batch (the QR code page)', {
+        path: [['batchId', 'Batch id']],
+        description:
+          'Order, product, line and machine path, QC summary, units with their rework history (latest 500), packaging consumed (ledger) and simulated bottleneck shifts that point at the batch.',
+        errors: nf,
       }),
     },
     '/stock-movements': {
@@ -1259,6 +1302,7 @@ export function buildOpenApiSpec({ version }) {
       { name: 'Orders' },
       { name: 'Schedules' },
       { name: 'Inventory' },
+      { name: 'Quality' },
       { name: 'Platform' },
     ],
     paths,
