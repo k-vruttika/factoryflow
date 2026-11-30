@@ -1,7 +1,9 @@
 // Pure JS discrete-event simulation engine (modules 03 and 04). Must not use Node or DOM APIs:
 // it runs in the server's worker threads, in tests and (later) in the browser.
 
-export const SIM_ENGINE_VERSION = '0.5.0';
+export const SIM_ENGINE_VERSION = '0.6.0';
+
+export { detectBottlenecks, traceFromTicks } from './bottleneck.js';
 
 export { createRng, mix32, mulberry32, replicationSeed, streamSeed, toSeed } from './rng.js';
 export { EventQueue } from './heap.js';

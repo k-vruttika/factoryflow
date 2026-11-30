@@ -7,6 +7,7 @@ import { createLogger } from './logger.js';
 import { connectWithRetry } from './db.js';
 import { createApp } from './app.js';
 import { createJobQueue } from './jobs/queue.js';
+import { attachRealtime } from './realtime/socket.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(here, '..', '.env'), quiet: true });
@@ -28,6 +29,8 @@ const app = createApp({ config, logger, jobs });
 const server = app.listen(config.PORT, () => {
   logger.info(`API listening on http://localhost:${config.PORT}`);
 });
+// Socket.IO shares the HTTP server (same port, path /socket.io).
+const realtime = attachRealtime({ httpServer: server, config, logger });
 
 connectWithRetry({
   uri: config.MONGODB_URI,
@@ -45,6 +48,7 @@ connectWithRetry({
 
 async function shutdown(signal) {
   logger.info({ signal }, 'Shutting down');
+  await realtime.close().catch(() => {});
   server.close();
   await jobs.stop().catch(() => {});
   await mongoose.disconnect().catch(() => {});

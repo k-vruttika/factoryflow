@@ -14,6 +14,7 @@ import { MACHINES_MOUNT, createMachinesRouter } from './routes/machines.js';
 import { PRODUCTS_MOUNT, createProductsRouter } from './routes/products.js';
 import { SCENARIOS_MOUNT, createScenariosRouter } from './routes/scenarios.js';
 import { SIMULATIONS_MOUNT, createSimulationsRouter } from './routes/simulations.js';
+import { ANALYSIS_MOUNT, createAnalysisRouter } from './routes/analysis.js';
 import { createJobQueue } from './jobs/queue.js';
 import { createDocsRouter } from './routes/docs.js';
 import { buildOpenApiSpec } from './openapi.js';
@@ -66,6 +67,7 @@ export function createApp({
   app.use(`${API_PREFIX}${PRODUCTS_MOUNT}`, createProductsRouter({ config }));
   app.use(`${API_PREFIX}${SCENARIOS_MOUNT}`, createScenariosRouter({ config }));
   app.use(`${API_PREFIX}${SIMULATIONS_MOUNT}`, createSimulationsRouter({ config, jobs }));
+  app.use(`${API_PREFIX}${ANALYSIS_MOUNT}`, createAnalysisRouter({ config }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

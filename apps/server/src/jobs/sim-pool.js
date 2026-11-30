@@ -68,11 +68,12 @@ export function createSimPool({ size, logger, workerUrl = WORKER_URL }) {
     };
     function onMessage(msg) {
       if (msg.id !== id || settled) return;
-      if (msg.type === 'progress') {
+      if (msg.type === 'progress' || msg.type === 'ticks') {
         try {
-          job.onProgress?.(msg);
+          if (msg.type === 'progress') job.onProgress?.(msg);
+          else job.onTicks?.(msg);
         } catch (err) {
-          logger?.warn({ err }, 'Simulation progress handler failed');
+          logger?.warn({ err }, `Simulation ${msg.type} handler failed`);
         }
       } else if (msg.type === 'done') {
         finish(true);
@@ -107,11 +108,11 @@ export function createSimPool({ size, logger, workerUrl = WORKER_URL }) {
 
   return {
     /** Run { config, seed, replications, shiftMinutes }. Resolves with the Monte Carlo result. */
-    run(task, { onProgress, signal } = {}) {
+    run(task, { onProgress, onTicks, signal } = {}) {
       return new Promise((resolve, reject) => {
         if (closed) return reject(new Error('Simulation pool is closed'));
         if (signal?.aborted) return reject(new SimulationCancelled());
-        waiting.push({ task, onProgress, signal, resolve, reject });
+        waiting.push({ task, onProgress, onTicks, signal, resolve, reject });
         dispatch();
       });
     },

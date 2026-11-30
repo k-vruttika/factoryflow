@@ -6,6 +6,11 @@ import { cleanup, configure } from '@testing-library/react';
 // exceed the default 1 s findBy* wait on a busy machine. Real failures still fail, just later.
 configure({ asyncUtilTimeout: 3000 });
 import { mockSystemTheme } from './utils.jsx';
+import { resetFakeSockets } from './fakeSocket.js';
+import { disconnectRealtime } from '../realtime/client.js';
+
+// No real Socket.IO connections in tests: the fake records emits and lets tests push events.
+vi.mock('socket.io-client', () => import('./fakeSocket.js'));
 
 // jsdom lacks these browser APIs (cmdk and Radix use them).
 globalThis.ResizeObserver ??= class {
@@ -27,5 +32,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  disconnectRealtime();
+  resetFakeSockets();
   vi.unstubAllGlobals();
 });

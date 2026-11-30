@@ -15,6 +15,7 @@ import { containsRegex, paginate } from '../lib/pagination.js';
 import { plantScope, requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import {
+  BottleneckShift,
   RunEvent,
   SCENARIO_HISTORY_LIMIT,
   Scenario,
@@ -260,6 +261,7 @@ export function createScenariosRouter({ config }) {
     );
     await mongoose.connection.transaction(async (session) => {
       await SimulationRun.deleteMany({ scenarioId: scenario._id }, { session });
+      await BottleneckShift.deleteMany({ scenarioId: scenario._id }, { session });
       await Scenario.updateMany(
         { parentId: scenario._id },
         { $set: { parentId: scenario.parentId ?? null } },

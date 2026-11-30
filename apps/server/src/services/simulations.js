@@ -1,11 +1,15 @@
 import { randomInt } from 'node:crypto';
 import mongoose from 'mongoose';
-import { ACTIVE_RUN_STATUSES, RUN_STATUSES } from '@factoryflow/shared';
+import { ACTIVE_RUN_STATUSES, RUN_STATUSES, SOCKET_EVENTS } from '@factoryflow/shared';
 import { conflict, notFound } from '../errors.js';
-import { RunEvent, Scenario, SimulationRun, jobKeyOf } from '../models/index.js';
+import { BottleneckShift, RunEvent, Scenario, SimulationRun, jobKeyOf } from '../models/index.js';
+import { publishToLine, publishToPlant } from '../realtime/bus.js';
+import { announceShifts, buildShiftDocs, replaceShifts, runBottleneckSummary } from './analysis.js';
 import { SimulationCancelled, SimulationInputError } from '../jobs/sim-pool.js';
 
 const PROGRESS_WRITE_MS = 250;
+/** Live progress events are sent at most this often (the last one always). */
+const PROGRESS_EMIT_MS = 100;
 const EVENT_CHUNK = 2000;
 
 const round = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
@@ -37,6 +41,25 @@ export function buildRunEvents(run, first) {
   return docs;
 }
 
+/** sim:status to the run's plant: every status change of a run. */
+export function announceStatus(run, extra = {}) {
+  publishToPlant(run.plantId, SOCKET_EVENTS.SIM_STATUS, {
+    runId: String(run._id),
+    lineId: String(run.lineId),
+    scenarioId: String(run.scenarioId),
+    status: run.status,
+    attempt: run.attempt,
+    ...extra,
+  });
+}
+
+/** Remove everything a run produced (events and shift records). */
+const clearRunOutputs = (runId) =>
+  Promise.all([
+    RunEvent.deleteMany({ 'meta.runId': runId }),
+    BottleneckShift.deleteMany({ runId }),
+  ]);
+
 async function replaceRunEvents(run, docs) {
   await RunEvent.deleteMany({ 'meta.runId': run._id });
   for (let i = 0; i < docs.length; i += EVENT_CHUNK) {
@@ -60,16 +83,27 @@ export async function processRun({ job, pool, local, logger, maxRetries }) {
     { returnDocument: 'after' },
   ).lean();
   if (!run) return;
+  announceStatus(run);
 
   const ctrl = new AbortController();
   local.set(String(runId), ctrl);
   const started = Date.now();
   const mine = { _id: run._id, attempt, status: RUN_STATUSES.RUNNING };
   let lastWrite = 0;
+  let lastEmit = 0;
   let writing = Promise.resolve();
 
   const onProgress = ({ completed, total }) => {
     const now = Date.now();
+    if (completed === total || now - lastEmit >= PROGRESS_EMIT_MS) {
+      lastEmit = now;
+      publishToPlant(run.plantId, SOCKET_EVENTS.SIM_PROGRESS, {
+        runId: String(run._id),
+        lineId: String(run.lineId),
+        completed,
+        total,
+      });
+    }
     if (completed < total && now - lastWrite < PROGRESS_WRITE_MS) return;
     lastWrite = now;
     writing = writing
@@ -91,11 +125,24 @@ export async function processRun({ job, pool, local, logger, maxRetries }) {
         replications: run.replications,
         shiftMinutes: run.shiftMinutes,
       },
-      { onProgress, signal: ctrl.signal },
+      {
+        onProgress,
+        // Replication 0's per-minute machine states, for live views of the line (3D twin).
+        onTicks: ({ bucketSec, machines }) =>
+          publishToLine(run.lineId, SOCKET_EVENTS.SIM_TICK, {
+            runId: String(run._id),
+            lineId: String(run.lineId),
+            bucketSec,
+            machines,
+          }),
+        signal: ctrl.signal,
+      },
     );
     await writing;
     if (ctrl.signal.aborted) return;
     await replaceRunEvents(run, buildRunEvents(run, result.first));
+    const bottleneck = result.bottleneck ? runBottleneckSummary(run, result.bottleneck) : null;
+    await replaceShifts(run._id, buildShiftDocs(run, result.bottleneck));
     const kpis = Object.fromEntries(Object.entries(result.kpis).map(([k, s]) => [k, s.mean]));
     const saved = await SimulationRun.updateOne(mine, {
       $set: {
@@ -104,6 +151,7 @@ export async function processRun({ job, pool, local, logger, maxRetries }) {
         ci: result.kpis,
         machines: result.machines,
         perReplication: result.perReplication,
+        bottleneck,
         progress: { completed: result.replications, total: run.replications },
         finishedAt: new Date(),
         durationMs: Date.now() - started,
@@ -111,7 +159,12 @@ export async function processRun({ job, pool, local, logger, maxRetries }) {
       },
     });
     // Cancelled while the results were being written: drop the events again.
-    if (saved.matchedCount === 0) await RunEvent.deleteMany({ 'meta.runId': run._id });
+    if (saved.matchedCount === 0) {
+      await clearRunOutputs(run._id);
+      return;
+    }
+    announceStatus({ ...run, status: RUN_STATUSES.SUCCEEDED }, { kpis });
+    if (bottleneck) await announceShifts(run, bottleneck);
   } catch (err) {
     await writing.catch(() => {});
     if (err instanceof SimulationCancelled || ctrl.signal.aborted) return;
@@ -128,6 +181,10 @@ export async function processRun({ job, pool, local, logger, maxRetries }) {
             },
           }
         : { $set: { status: RUN_STATUSES.QUEUED, error: `Retrying after: ${err.message}` } },
+    );
+    announceStatus(
+      { ...run, status: final ? RUN_STATUSES.FAILED : RUN_STATUSES.QUEUED },
+      { error: err.message },
     );
     logger?.warn({ err, runId, attempt, final }, 'Simulation attempt failed');
     if (!final) throw err;
@@ -189,6 +246,7 @@ export async function createRun(req, body, jobs) {
     );
     throw err;
   }
+  announceStatus(doc);
   return { run: doc, created: true };
 }
 
@@ -206,6 +264,7 @@ export async function cancelRun(req, id, jobs) {
   ).lean();
   if (!cancelled) throw conflict('The run finished before it could be cancelled');
   await jobs.cancel(run._id, { wasQueued: run.status === RUN_STATUSES.QUEUED });
+  announceStatus(cancelled);
   return cancelled;
 }
 
@@ -229,6 +288,7 @@ export async function retryRun(req, id, jobs) {
         ci: null,
         machines: null,
         perReplication: null,
+        bottleneck: null,
         error: null,
         queuedAt: new Date(),
         startedAt: null,
@@ -239,8 +299,9 @@ export async function retryRun(req, id, jobs) {
     { returnDocument: 'after' },
   ).lean();
   if (!updated) throw conflict('The run changed; reload it');
-  await RunEvent.deleteMany({ 'meta.runId': run._id });
+  await clearRunOutputs(run._id);
   await jobs.enqueue(updated);
+  announceStatus(updated);
   return updated;
 }
 

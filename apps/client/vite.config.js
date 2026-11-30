@@ -14,7 +14,11 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: {
       port: 5173,
-      proxy: { '/api': { target: apiTarget, changeOrigin: true } },
+      proxy: {
+        '/api': { target: apiTarget, changeOrigin: true },
+        // Socket.IO (live progress, bottleneck shifts, presence).
+        '/socket.io': { target: apiTarget, changeOrigin: true, ws: true },
+      },
       // Needed for file watching on Docker bind mounts from Windows.
       watch: { usePolling: process.env.CHOKIDAR_USEPOLLING === 'true' },
     },

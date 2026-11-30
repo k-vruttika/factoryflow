@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Panel, Skeleton } from '../components/ui';
+import RealtimeBridge from '../realtime/RealtimeBridge.jsx';
 import CommandPalette from './CommandPalette.jsx';
 import Sidebar from './Sidebar.jsx';
 import TopBar from './TopBar.jsx';
@@ -51,6 +52,7 @@ export default function AppShell() {
         </main>
       </div>
       <CommandPalette />
+      <RealtimeBridge />
     </div>
   );
 }

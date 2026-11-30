@@ -9,7 +9,7 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { ArrowLeft, Lock, Redo2, Undo2, Upload } from 'lucide-react';
+import { ArrowLeft, Lock, RefreshCw, Redo2, Undo2, Upload, UserPen } from 'lucide-react';
 import { PERMISSIONS, ROLE_LABELS, lineDesignSchema } from '@factoryflow/shared';
 import {
   Button,
@@ -43,8 +43,9 @@ import {
   toDoc,
 } from '../features/line-designer/model.js';
 import { Palette, PaletteChip } from '../features/line-designer/Palette.jsx';
-import { SaveIndicator } from '../features/line-designer/parts.jsx';
+import { PresenceAvatars, SaveIndicator } from '../features/line-designer/parts.jsx';
 import { useAutosave } from '../features/line-designer/useAutosave.js';
+import { useLineRoom } from '../realtime/hooks.js';
 
 /** Arrow keys move a focused node by one grid step while keyboard-dragging (Space to pick up). */
 const keyboardCoordinates = (event, { currentCoordinates }) => {
@@ -123,6 +124,14 @@ export default function LineDesignerEditor() {
 
   const autosave = useAutosave({ lineId, doc, enabled: editable });
   const { reset } = autosave;
+
+  // Presence: co-editors, the advisory layout lock while I have unsaved edits, their saves.
+  const editing = editable && ['pending', 'saving', 'invalid', 'error'].includes(autosave.status);
+  const room = useLineRoom(lineId, { presence: true, editing, selfId: user?.id });
+  const theirSave =
+    room.saved && room.saved.version > (autosave.version ?? 0) && autosave.status === 'saved'
+      ? room.saved
+      : null;
 
   // First load (and a different line id): take the server copy and clear history.
   useEffect(() => {
@@ -246,6 +255,11 @@ export default function LineDesignerEditor() {
     setConflictOpen(false);
     toast({ title: `Reloaded version ${theirs.version}` });
   }
+  async function reloadTheirs() {
+    room.clearSaved();
+    const fresh = await query.refetch();
+    if (fresh.data) onReload(fresh.data);
+  }
   function onImported(line, report) {
     reset(line);
     dispatch({ type: 'load', doc: toDoc(line) });
@@ -323,7 +337,7 @@ export default function LineDesignerEditor() {
               </Button>
             </>
           )}
-          {/* TODO(Phase 6): presence avatars of co-editors (Socket.IO presence:join/leave). */}
+          <PresenceAvatars users={room.others} live={room.live} lockById={room.lock?.by.id} />
           <SaveIndicator
             status={autosave.status}
             message={autosave.message}
@@ -334,6 +348,34 @@ export default function LineDesignerEditor() {
         </div>
       </header>
 
+      {room.lock && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded border bg-surface2 px-3 py-2 text-sm"
+        >
+          <UserPen className="h-4 w-4 text-muted" aria-hidden="true" />
+          <span>
+            <strong className="font-semibold">{room.lock.by.name}</strong> is editing this line now.
+            You can still make changes; if both of you change it, you will be asked to merge.
+          </span>
+        </div>
+      )}
+      {theirSave && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded border bg-surface2 px-3 py-2 text-sm"
+        >
+          <RefreshCw className="h-4 w-4 text-muted" aria-hidden="true" />
+          <span className="flex-1">
+            <strong className="font-semibold">{theirSave.by.name}</strong> saved version{' '}
+            <span className="font-mono">v{theirSave.version}</span>. You are looking at{' '}
+            <span className="font-mono">v{autosave.version}</span>.
+          </span>
+          <Button size="sm" variant="secondary" onClick={reloadTheirs}>
+            Load their version
+          </Button>
+        </div>
+      )}
       {!canEdit && (
         <div
           role="note"

@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import {
   acceptInviteSchema,
+  latestAnalysisQuerySchema,
+  runBottleneckSchema,
+  shiftListQuerySchema,
+  bottleneckShiftSchema,
   authResponseSchema,
   createPlantSchema,
   errorResponseSchema,
@@ -75,6 +79,18 @@ const components = {
     SimulationRun: schema(simulationRunSchema),
     SimulationRunSummary: schema(simulationRunSummarySchema),
     RunEvent: schema(runEventSchema),
+    BottleneckShift: schema(bottleneckShiftSchema),
+    RunBottleneck: schema(runBottleneckSchema),
+    RunAnalysis: {
+      type: 'object',
+      properties: {
+        run: { $ref: '#/components/schemas/SimulationRun' },
+        stations: { type: 'array', items: { type: 'object' } },
+        bottleneck: { $ref: '#/components/schemas/RunBottleneck' },
+        shifts: { type: 'array', items: { $ref: '#/components/schemas/BottleneckShift' } },
+        shiftsTruncated: { type: 'boolean' },
+      },
+    },
   },
   securitySchemes: {
     bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
@@ -928,6 +944,75 @@ const paths = {
     },
   },
 
+  // ---- analysis (module 06) ----
+  '/analysis/shifts': {
+    get: {
+      tags: ['Analysis'],
+      summary: 'Bottleneck shift records',
+      description:
+        'One record per change of bottleneck machine in the stored replication of each run, ' +
+        'with its cause (share of the new bottleneck’s active time) and a polymorphic source ' +
+        '(the machine or the product behind it). Cursor pagination; `q` searches the summary ' +
+        'and scenario name; `machineId` is the machine the bottleneck moved to.',
+      security: bearer,
+      parameters: queryParams(shiftListQuerySchema),
+      responses: {
+        200: ok('A page of shifts', {
+          type: 'object',
+          properties: {
+            data: { type: 'array', items: ref('BottleneckShift') },
+            nextCursor: { type: ['string', 'null'] },
+          },
+        }),
+        400: err('Bad query'),
+        ...common,
+      },
+    },
+  },
+  '/analysis/shifts/{id}': {
+    get: {
+      tags: ['Analysis'],
+      summary: 'One shift with its source record populated',
+      security: bearer,
+      parameters: [pathParam('id', 'Shift id')],
+      responses: {
+        200: ok('The shift', { type: 'object', properties: { shift: ref('BottleneckShift') } }),
+        ...common,
+        404: err('Shift not found'),
+      },
+    },
+  },
+  '/analysis/runs/{id}': {
+    get: {
+      tags: ['Analysis'],
+      summary: 'Bottleneck analysis of a run',
+      description:
+        'Active Period Method on replication 0: bottleneck intervals with their causes, ' +
+        'per-machine bottleneck share (with a 95% interval over all replications and how ' +
+        'often each machine was the primary bottleneck) and the shift records (first 500).',
+      security: bearer,
+      parameters: [pathParam('id', 'Run id')],
+      responses: {
+        200: ok('The analysis', ref('RunAnalysis')),
+        ...common,
+        404: err('Run not found'),
+      },
+    },
+  },
+  '/analysis/latest': {
+    get: {
+      tags: ['Analysis'],
+      summary: 'Bottleneck analysis of the latest finished run',
+      security: bearer,
+      parameters: queryParams(latestAnalysisQuerySchema),
+      responses: {
+        200: ok('The analysis', ref('RunAnalysis')),
+        ...common,
+        404: err('No finished run yet'),
+      },
+    },
+  },
+
   // ---- docs ----
   '/openapi.json': {
     get: {
@@ -960,6 +1045,7 @@ export function buildOpenApiSpec({ version }) {
       { name: 'Products' },
       { name: 'Scenarios' },
       { name: 'Simulations' },
+      { name: 'Analysis' },
       { name: 'Platform' },
     ],
     paths,

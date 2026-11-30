@@ -40,6 +40,7 @@ import {
   useListSimulationsInfiniteQuery,
 } from '../store/simulationApi.js';
 import { FormError } from './auth/AuthLayout.jsx';
+import { useLivePolling } from '../realtime/client.js';
 
 export const MAX_COMPARE = 3;
 
@@ -191,7 +192,9 @@ function RunConsole({ scenarios, onQueued }) {
 /** The run just queued from the console: live progress, then its headline KPIs. */
 function ActiveRun({ runId, onCleared }) {
   const { toast } = useToast();
-  const [polling, setPolling] = useState(1000);
+  // Progress arrives over Socket.IO; polling is the fallback while the live link is down.
+  const [watching, setWatching] = useState(true);
+  const polling = useLivePolling(watching);
   const {
     data: run,
     error,
@@ -206,9 +209,9 @@ function ActiveRun({ runId, onCleared }) {
     if (!run) return;
     if (isActive(run)) {
       wasActive.current = true;
-      setPolling(1000);
+      setWatching(true);
     } else {
-      setPolling(0);
+      setWatching(false);
       if (wasActive.current && run.status === 'succeeded') {
         toast({
           title: 'Simulation finished',
@@ -274,11 +277,12 @@ function ActiveRun({ runId, onCleared }) {
 
 function RecentRuns({ selected, onToggle }) {
   const navigate = useNavigate();
-  const [poll, setPoll] = useState(0);
+  const [anyActive, setAnyActive] = useState(false);
+  const poll = useLivePolling(anyActive, { fallbackMs: 2000 });
   const runs = useListSimulationsInfiniteQuery({ limit: 20 }, { pollingInterval: poll });
   const rows = useMemo(() => runs.data?.pages.flatMap((p) => p.data) ?? [], [runs.data]);
-  const anyActive = rows.some(isActive);
-  useEffect(() => setPoll(anyActive ? 2000 : 0), [anyActive]);
+  const active = rows.some(isActive);
+  useEffect(() => setAnyActive(active), [active]);
 
   const columns = [
     {

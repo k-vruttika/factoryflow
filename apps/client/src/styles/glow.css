@@ -62,6 +62,16 @@
     animation-name: bottleneck-ring;
   }
 
+  /* Replay playhead on the bottleneck timeline: glows only while replaying. */
+  .glow-playhead {
+    box-shadow:
+      0 0 0 1px rgb(var(--text) / 0.6),
+      0 0 10px 1px rgb(var(--text) / 0.35);
+  }
+  [data-theme='light'] .glow-playhead {
+    box-shadow: 0 0 0 2px rgb(var(--text) / 0.25);
+  }
+
   /* Diagonal stripes that flow left to right, for conveyors and live progress bars. */
   .conveyor-stripe {
     background-color: rgb(var(--surface2));
@@ -78,6 +88,7 @@
 @media (prefers-reduced-motion: reduce) {
   .live-dot,
   .glow-bottleneck,
+  .glow-playhead,
   .conveyor-stripe {
     animation: none;
     box-shadow: none;

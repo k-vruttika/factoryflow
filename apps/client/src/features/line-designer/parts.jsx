@@ -14,7 +14,7 @@ import {
   Tag,
 } from 'lucide-react';
 import { cn } from '../../lib/cn.js';
-import { Button } from '../../components/ui';
+import { Button, Tooltip } from '../../components/ui';
 
 export const MACHINE_ICONS = {
   rinser: Droplets,
@@ -140,6 +140,56 @@ export function SaveIndicator({ status, message, onRetry, onResolve, readOnly })
         <Button size="sm" variant="danger" onClick={onResolve}>
           Resolve
         </Button>
+      )}
+    </div>
+  );
+}
+
+const initials = (name = '') =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join('') || '?';
+
+/**
+ * Co-editors on this line (Socket.IO presence). The one holding the layout lock gets a ring.
+ * Shows nothing while the live connection is down.
+ */
+export function PresenceAvatars({ users, live, lockById }) {
+  if (!live) {
+    return (
+      <span className="text-2xs text-muted" role="status">
+        Offline: co-editors not shown
+      </span>
+    );
+  }
+  if (users.length === 0) return null;
+  const shown = users.slice(0, 4);
+  const names = users.map((u) => u.name).join(', ');
+  return (
+    <div className="flex items-center" role="group" aria-label={`Also here: ${names}`}>
+      <ul className="flex -space-x-1.5">
+        {shown.map((u) => (
+          <li key={u.id}>
+            <Tooltip content={`${u.name}${u.id === lockById ? ' · editing now' : ' · viewing'}`}>
+              <span
+                tabIndex={0}
+                aria-label={`${u.name}${u.id === lockById ? ', editing now' : ', viewing'}`}
+                className={cn(
+                  'flex h-7 w-7 items-center justify-center rounded-full border-2 border-bg bg-surface2 text-2xs font-semibold',
+                  u.id === lockById && 'outline outline-2 outline-offset-1 outline-text',
+                )}
+              >
+                {initials(u.name)}
+              </span>
+            </Tooltip>
+          </li>
+        ))}
+      </ul>
+      {users.length > shown.length && (
+        <span className="ml-1.5 text-2xs text-muted">+{users.length - shown.length}</span>
       )}
     </div>
   );

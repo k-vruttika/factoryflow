@@ -10,3 +10,4 @@ export { Product, PRODUCT_MODELS, productFields, toProductDto } from './Product.
 export { Scenario, SCENARIO_HISTORY_LIMIT, toScenarioDto } from './Scenario.js';
 export { SimulationRun, jobKeyOf, toRunDto } from './SimulationRun.js';
 export { RunEvent, toRunEventDto } from './RunEvent.js';
+export { BottleneckShift, toShiftDto } from './BottleneckShift.js';

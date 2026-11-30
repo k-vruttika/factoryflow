@@ -30,6 +30,8 @@ const simulationRunSchema = new Schema(
     ci: { type: Schema.Types.Mixed, default: null },
     machines: { type: Schema.Types.Mixed, default: null },
     perReplication: { type: Schema.Types.Mixed, default: null },
+    /** Bottleneck detection (module 06): replication 0's intervals, shares over replications. */
+    bottleneck: { type: Schema.Types.Mixed, default: null },
     attempt: { type: Number, required: true, default: 1 },
     jobKey: { type: String, required: true },
     idempotencyKey: { type: String, default: undefined },
@@ -84,6 +86,7 @@ export function toRunDto(r, { summary = false } = {}) {
     startedAt: iso(r.startedAt),
     finishedAt: iso(r.finishedAt),
     durationMs: r.durationMs ?? null,
+    bottleneckId: r.bottleneck?.primaryId ?? null,
     createdAt: iso(r.createdAt),
     updatedAt: iso(r.updatedAt),
   };
@@ -92,6 +95,7 @@ export function toRunDto(r, { summary = false } = {}) {
     ...dto,
     machines: r.machines ?? null,
     perReplication: r.perReplication ?? null,
+    bottleneck: r.bottleneck ?? null,
     config: r.config,
   };
 }

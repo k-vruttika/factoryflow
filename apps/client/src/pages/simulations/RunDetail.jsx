@@ -28,6 +28,7 @@ import {
   useRetrySimulationMutation,
 } from '../../store/simulationApi.js';
 import { FormError } from '../auth/AuthLayout.jsx';
+import { useLivePolling } from '../../realtime/client.js';
 
 /** Throughput of each replication as dots on one axis, with the 95% interval as a band. */
 function ReplicationStrip({ run }) {
@@ -147,7 +148,8 @@ function MachinesTable({ run }) {
 export default function RunDetail() {
   const { runId } = useParams();
   const canRun = useCan(PERMISSIONS.RUN_SIMULATIONS);
-  const [poll, setPoll] = useState(1000);
+  const [watching, setWatching] = useState(true);
+  const poll = useLivePolling(watching);
   const {
     data: run,
     error,
@@ -157,7 +159,7 @@ export default function RunDetail() {
     pollingInterval: poll,
   });
   const active = isActive(run);
-  useEffect(() => setPoll(active ? 1000 : 0), [active]);
+  useEffect(() => setWatching(active), [active]);
   const [cancel, cancelState] = useCancelSimulationMutation();
   const [retry, retryState] = useRetrySimulationMutation();
 

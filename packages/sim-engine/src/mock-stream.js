@@ -45,16 +45,23 @@ export const MOCK_SCRIPT = Object.freeze([
 
 const incidentAt = (t) => MOCK_SCRIPT.find((i) => t >= i.from && t < i.to) ?? MOCK_SCRIPT[0];
 
-/** State and queue of each machine at time t, from the script. */
+/**
+ * State and queue of each machine at time t, from the script. In normal running the machines
+ * upstream of the packer wait (blocked) one minute in four, staggered, as faster machines do in
+ * front of a bottleneck; the packer never waits. So the Active Period Method finds the packer,
+ * and during each incident the machine the script names.
+ */
 function snapshot(t) {
   const inc = incidentAt(t);
-  const states = { M01: 'process', M02: 'process', M03: 'process', M04: 'process', M05: 'process' };
+  const k = Math.floor(t / 60);
+  const normal = (i) => ((k + i) % 4 === 0 ? 'blocked' : 'process');
+  const states = { M01: normal(0), M02: normal(1), M03: normal(2), M04: normal(3), M05: 'process' };
   const queues = { M01: 0, M02: 1, M03: 3, M04: 2, M05: 8 };
+  const since = t - inc.from;
   if (inc.cause === 'breakdown') {
     states.M02 = 'breakdown';
     states.M01 = 'blocked';
     queues.M02 = 2;
-    const since = t - inc.from;
     if (since > 120) {
       states.M03 = 'starved';
       states.M04 = 'starved';
@@ -68,12 +75,17 @@ function snapshot(t) {
   } else if (inc.cause === 'changeover') {
     states.M03 = 'changeover';
     states.M04 = 'starved';
-    states.M05 = t - inc.from > 240 ? 'starved' : 'process';
+    states.M05 = since > 240 ? 'starved' : 'process';
+    if (since > 120) {
+      states.M01 = 'blocked';
+      states.M02 = 'blocked';
+    }
     queues.M03 = 2;
     queues.M04 = 0;
-    queues.M05 = t - inc.from > 240 ? 0 : 3;
+    queues.M05 = since > 240 ? 0 : 3;
   } else if (inc.cause === 'rework') {
     states.M03 = 'rework';
+    states.M01 = 'blocked';
     states.M02 = 'blocked';
     states.M05 = 'starved';
     queues.M03 = 2;
@@ -92,7 +104,15 @@ export function* mockEventStream({ shiftMinutes = 480, tickSec = 60 } = {}) {
   const incidents = [
     { t: 7200, type: 'breakdown', machineId: 'M02', durationSec: 720 },
     { t: 7920, type: 'repair', machineId: 'M02' },
-    { t: 12000, type: 'changeover', machineId: 'M03', durationSec: 900, from: 'A', to: 'B' },
+    {
+      t: 12000,
+      type: 'changeover',
+      machineId: 'M03',
+      durationSec: 900,
+      from: 'A',
+      to: 'B',
+      toBatch: 1,
+    },
     ...Array.from({ length: 12 }, (_, k) => ({
       t: 18000 + k * 300,
       type: 'rework',

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { designIssues } from '@factoryflow/shared';
+import { SOCKET_EVENTS, designIssues } from '@factoryflow/shared';
 import { badRequest, conflict, notFound } from '../errors.js';
 import {
   Line,
@@ -10,6 +10,7 @@ import {
   toLineDto,
   toMachineDto,
 } from '../models/index.js';
+import { publishToLine } from '../realtime/bus.js';
 import { diff, writeAudit } from './audit.js';
 
 class StaleVersion extends Error {}
@@ -179,7 +180,14 @@ export async function commitLine(req, lineId, { expectedVersion, build, audit })
       { current },
     );
   }
-  return loadLineDto(req.plantScope, lineId);
+  const saved = await loadLineDto(req.plantScope, lineId);
+  // Co-editors see that a newer version exists (Line Designer presence).
+  publishToLine(lineId, SOCKET_EVENTS.LAYOUT_SAVED, {
+    lineId: String(lineId),
+    version: saved.version,
+    by: { id: req.user.id, name: req.user.name },
+  });
+  return saved;
 }
 
 /** Grid position to the right of everything on the canvas. */

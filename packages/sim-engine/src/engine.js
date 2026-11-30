@@ -358,6 +358,7 @@ export function simulate(config, options = {}) {
       durationSec: s.coDur,
       from: productName(s.lastProduct),
       to: productName(s.unit.product),
+      toBatch: s.unit.product,
     });
     refresh(s);
     setTimer(s, 'start', s.coDur);

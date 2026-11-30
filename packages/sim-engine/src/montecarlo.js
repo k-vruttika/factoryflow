@@ -32,7 +32,8 @@ const STATE_KEYS = ['process', 'rework', 'changeover', 'breakdown', 'blocked', '
  * options: seed, replications, shiftMinutes, warmupMinutes, shouldStop (see simulate),
  *   onReplication(index, result) after each one (return false to stop early),
  *   detail: options passed to replication 0 only (timeline, events, trace), so the
- *   representative replication can be stored or replayed without slowing the others.
+ *   representative replication can be stored or replayed without slowing the others;
+ *   each: options passed to every replication (for example trace, read in onReplication).
  */
 export function runReplications(config, options = {}) {
   const seed = toSeed(options.seed ?? 1);
@@ -46,6 +47,7 @@ export function runReplications(config, options = {}) {
       shiftMinutes: options.shiftMinutes,
       warmupMinutes: options.warmupMinutes,
       shouldStop: options.shouldStop,
+      ...options.each,
       ...(i === 0 ? options.detail : null),
     });
     if (i === 0) first = run;

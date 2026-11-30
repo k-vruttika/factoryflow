@@ -490,3 +490,126 @@ See README.md. In short: `npm install`, create `apps/server/.env` from `.env.exa
   changes are.
 - Deleting a product does not yet check scenario batches that name it (the batch keeps its name).
 - The dev database now holds the runs and cloned scenarios made by the browser checks.
+
+## Phase 6 — Cause-Attributed Detection (06) and real time (Socket.IO)
+
+**Built**
+
+- Engine (`packages/sim-engine`, v0.6.0):
+  - `detectBottlenecks(trace, { start, end, minIntervalSec, log })`: the Active Period Method.
+    Touching cause-tagged periods merge into active periods; at every moment the machine with the
+    longest current active period is the bottleneck. Intervals shorter than `minIntervalSec`
+    (60 s on the server) go to a neighbour. Each interval carries seconds per cause, its dominant
+    cause and share, and evidence from the incident log (the breakdown or changeover that
+    overlaps it, or the rejects sent back to it for rework and from which machine). Each change
+    of machine is a shift, with its shifting phase (overlap of the two active periods). Per
+    machine: bottleneck seconds, share and seconds per cause; `primaryId`.
+  - `traceFromTicks` turns sampled states (the mock stream) into a trace. The mock stream now
+    behaves like a real line in front of a bottleneck (upstream machines wait one minute in
+    four), so detection finds every scripted incident with its machine and cause (tested).
+  - `runReplications` takes `each` options for every replication; changeover events carry
+    `toBatch`.
+- Shared (`analysis.js`): causes and labels, the shift list query, socket event names and
+  payload schemas, rooms, the layout lock time to live (30 s), and wording helpers
+  (`formatSimClock`, `formatSimDuration`, `describeShift`), for example "Bottleneck shifted
+  M05 → M02 at 06:17:25. Cause: breakdown (100% of M02 active time). Source: Breakdown at
+  06:17:25, repaired after 30 min 37 s."
+- Server:
+  - The worker traces every replication and runs detection on each (replication 0 in full with
+    evidence, the others as primary machine and shares), and posts replication 0's per-minute
+    states once it is done.
+  - `simulationRuns.bottleneck`: intervals of replication 0, per-machine share with a 95%
+    interval over replications, and how often each machine was the primary bottleneck. Run
+    summaries carry `bottleneckId`.
+  - `bottleneckShifts` collection: run, line, scenario, seq, time, from, to, cause, share,
+    seconds per cause, held for, shifting phase, evidence, a one-line summary, and a polymorphic
+    `source` (`refPath`: the Machine that broke down or rejected, or the Product of the batch
+    changed over to) that `populate` loads from the right collection. Indexes (runId, sec),
+    (plantId, createdAt), (lineId, createdAt), (plantId, cause, createdAt). Retry, a cancel
+    during the final write, and scenario delete remove a run's shifts.
+  - Routes (plant-scoped, `viewDashboards`, OpenAPI tag Analysis): `GET /analysis/shifts`
+    (cursor pagination, `runId`, `lineId`, `machineId`, `cause`, `q`, sort),
+    `GET /analysis/shifts/:id` (source populated), `GET /analysis/runs/:id` and
+    `GET /analysis/latest?lineId=` (timeline, per-machine shares, stations, first 500 shifts).
+  - Socket.IO on the API port (path `/socket.io`, proxied by Vite in development). The
+    handshake takes the access token and checks user and session like the REST middleware.
+    Rooms: plant (admins: all plants), line, user. Server events: `sim:status`, `sim:progress`
+    (at most every 100 ms), `sim:tick` (replication 0's per-minute machine states and queues, to
+    the line room, for the 3D twin), `bottleneck:shift` (first 50), `bottleneck:detected`,
+    `presence:join` / `presence:leave`, `layout:locked` / `layout:unlocked`, `layout:saved`.
+    Client events with acknowledgements: `line:watch` (checks the line is in the plant scope),
+    `line:unwatch`, `layout:editing`, `layout:release`.
+  - Layout lock (advisory): the first editor with unsaved changes holds it (needs
+    `designLines`), renewed every 10 s while editing, released on save, leave or disconnect,
+    and it lapses 30 s after the last change. Others see who holds it; saving is still guarded
+    by the version (409).
+- Client:
+  - One socket per tab (`src/realtime`), connected while signed in and picking up refreshed
+    tokens. Progress and status update the cached run; a finished run refreshes run lists and
+    analysis. The run console and run results poll only as a fallback (1 s while the live link
+    is down, 10 s while it is up).
+  - Bottleneck Intelligence (`/bottleneck-intelligence?run=`): run picker; KPI tiles (primary
+    bottleneck and in how many replications, number of shifts, most frequent disruption, time
+    lost to disruptions); the cause-coloured timeline (a lane per machine, shift markers, an
+    always-visible legend, a replay playhead that glows only while playing and not under
+    reduced motion, click the axis to jump); cause breakdown per machine with the interval over
+    replications; shift history with a cause filter; a shift drawer with the sentence, cause
+    split, evidence and a link to the source record. Loading, empty, old-run ("run it again")
+    and error states.
+  - Line Designer: co-editor avatars (the lock holder outlined), a banner while someone else is
+    editing, and "X saved version N · Load their version" when they save and you have no
+    unsaved changes.
+- Tests: engine 30, shared 32, server 158 (detection stored on a real run with worker threads,
+  analysis routes, pagination, filters, search, populate, plant scoping, the events a run
+  publishes, cleanup on retry and delete; Socket.IO auth, plant rooms, line scope, presence with
+  two tabs, the lock and its expiry, `layout:saved`), client 125 (the page, replay, empty and
+  old-run states, live refresh, live progress without polling, the "succeeded before results"
+  case, designer presence). E2E unchanged.
+- Browser checks (throwaway Playwright script, 1440 px, seeded data, a screenshot per step,
+  deleted afterwards). All pass:
+  1. Before any run the page shows its empty state.
+  2. Line A baseline, seed 2026, 30 × 24 h from the console: 30 `sim:progress` events over the
+     socket, the bar moved, and the page made 2–3 run requests in 11–27 s instead of one a
+     second; `bottleneck:shift` and `bottleneck:detected` arrived.
+  3. Bottleneck Intelligence: 5 lanes, 14 shifts; M05 Packer is the primary bottleneck (85% of
+     replication 1, primary in 30 of 30 replications); breakdowns are the most frequent
+     disruption.
+  4. A breakdown shift opens with its sentence, cause split and evidence; its source link opens
+     the line in the Line Designer.
+  5. Replay moves the playhead and names the bottleneck at that moment.
+  6. The light theme renders.
+  7. Manager and admin on Line A see each other's avatars.
+  8. When the admin edits, the manager sees "Asha Admin is editing this line now".
+  9. After the admin saves, the manager is offered "Load their version", which loads v2, and
+     the lock banner clears.
+  10. When the admin leaves, the avatar goes.
+
+  The review found and fixed: a crash when a finished run's status arrived before its results
+  (the cache now waits for the refetch); a confusing share label ("6% (2%–4%)" now reads "6% in
+  replication 1 · mean 3% (2%–4%)"); cause chips ran together; the cause filter and run picker
+  had the wrong width.
+
+**How to run**
+
+1. `npm install` (adds `socket.io` and `socket.io-client`).
+2. No new environment variables. Socket.IO uses the API port; Vite proxies `/socket.io`.
+3. `npm run dev`, run a simulation from Simulation Runs, then open Bottleneck Intelligence.
+   Runs made before this phase have no analysis; run them again.
+4. Presence: open the same line in the Line Designer as two users (for example
+   `manager@factoryflow.local` and `admin@factoryflow.local`).
+5. `npm run check`; `docker compose up -d mongo`, then `npm run e2e`.
+
+**Known gaps**
+
+- Detection, shift records and the timeline use replication 0 (shares and the primary machine
+  use every replication). Any replication can be regenerated from the run's seed.
+- Shift sources are the machine or the product. Batches (module 10), QC inspections (module 15)
+  and work orders (module 16) join the polymorphic reference when they exist (TODOs in
+  `services/analysis.js` and the shift drawer).
+- Presence, locks and socket rooms live in one API process; scaling out needs a Socket.IO
+  adapter and a shared presence store.
+- `sim:tick` sends replication 0's states once computed, not paced in simulated time; the 3D
+  twin (Phase 7) will play them back.
+- The layout lock warns a second editor; it does not block them.
+- The browser checks ran on a temporary local database because this computer has no
+  `apps/server/.env` or Docker yet, so `npm run e2e` has not been run for this phase.
