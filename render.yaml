@@ -1,0 +1,43 @@
+# Render blueprint: one Docker web service (API + web client on one origin) with MongoDB Atlas.
+# New > Blueprint in the Render dashboard and point it at this repo. Values marked sync: false
+# are asked for once (see README "Deploy").
+services:
+  - type: web
+    name: factoryflow
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    healthCheckPath: /api/v1/health
+    autoDeploy: false
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: APP_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      # Render sits behind one proxy hop: needed for rate limits and session IPs.
+      - key: TRUST_PROXY
+        value: '1'
+      - key: SIM_WORKERS
+        value: '1'
+      - key: MAIL_TRANSPORT
+        value: smtp
+      - key: MAIL_FROM
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: '587'
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SENTRY_DSN
+        sync: false

@@ -9,6 +9,7 @@ import { createApp } from './app.js';
 import { createJobQueue } from './jobs/queue.js';
 import { attachRealtime } from './realtime/socket.js';
 import { startMachineWatch } from './services/machine-watch.js';
+import { flushMonitoring, initMonitoring } from './services/monitoring.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(here, '..', '.env'), quiet: true });
@@ -24,6 +25,7 @@ try {
 }
 
 const logger = createLogger(config);
+initMonitoring(config, logger);
 const jobs = createJobQueue({ config, logger });
 const app = createApp({ config, logger, jobs });
 
@@ -59,6 +61,7 @@ async function shutdown(signal) {
   server.close();
   await jobs.stop().catch(() => {});
   await mongoose.disconnect().catch(() => {});
+  await flushMonitoring().catch(() => {});
   process.exit(0);
 }
 process.on('SIGINT', () => shutdown('SIGINT'));

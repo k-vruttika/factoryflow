@@ -51,6 +51,17 @@ import { createAiAdapter } from './services/ai/adapters.js';
 import { createDocsRouter } from './routes/docs.js';
 import { buildOpenApiSpec } from './openapi.js';
 import { createMailer } from './services/mailer.js';
+import { clientApp } from './lib/client-app.js';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const DEFAULT_CLIENT_DIST = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+  'client',
+  'dist',
+);
 import { version } from './version.js';
 
 export const API_PREFIX = '/api/v1';
@@ -119,6 +130,13 @@ export function createApp({
   app.use(`${API_PREFIX}${AUDIT_MOUNT}`, createAuditRouter({ config }));
   app.use(`${API_PREFIX}${SEARCH_MOUNT}`, createSearchRouter({ config }));
   app.use(`${API_PREFIX}${AI_MOUNT}`, createAiRouter({ config, jobs, ai, limiters }));
+
+  // The built web client on the same origin (production, or CLIENT_DIST_DIR set).
+  const clientDir =
+    config.CLIENT_DIST_DIR ?? (config.NODE_ENV === 'production' ? DEFAULT_CLIENT_DIST : null);
+  const client = clientDir ? clientApp(clientDir) : null;
+  if (client) app.use(client.router);
+  else if (clientDir) logger.warn({ clientDir }, 'No built client found; serving the API only');
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -5,6 +5,9 @@ import App from './App.jsx';
 import { routes } from './app/routes.jsx';
 import { createStore } from './store/index.js';
 import './styles/index.css';
+import { initMonitoring } from './lib/monitoring.js';
+
+initMonitoring();
 
 // The inline script in index.html has already set data-theme; the store reads the same sources.
 const store = createStore();

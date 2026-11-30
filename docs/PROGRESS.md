@@ -1244,3 +1244,44 @@ See README.md. In short: `npm install`, create `apps/server/.env` from `.env.exa
 
 - One line shape and one disruption per scenario.
 - The AI, prediction, optimisation, load and usability rows of section 14 are not measured.
+
+## Phase 15 — Deployment and monitoring
+
+**Built**
+
+- One production image (`Dockerfile`, multi-stage, Node 20 Alpine, about 480 MB). It builds the
+  web client, then runs the API with production dependencies only, as the `node` user, with a
+  health check on `/api/v1/health`. The API serves the built client on the same origin
+  (`lib/client-app.js`), so the refresh cookie stays first-party and Socket.IO needs no
+  cross-site setup.
+  - Client routes get `index.html` with a strict Content-Security-Policy: scripts from the
+    origin plus the inline theme script by its SHA-256, no `unsafe-eval`, `frame-ancestors
+'none'`.
+  - Hashed assets are cached for a year; `index.html`, the service worker and the manifest
+    are never cached.
+  - `CLIENT_DIST_DIR` overrides the folder; without a build the API runs alone.
+- Render blueprint (`render.yaml`): one Docker web service with a health check,
+  `TRUST_PROXY=1`, a generated JWT secret, and prompts for Atlas, SMTP, Gemini and Sentry
+  values. The README has a "Deploy" section (Render and any Docker host; seeding Atlas once).
+- Sentry error tracking, off unless configured. Server: `SENTRY_DSN` reports 5xx errors with
+  the request ID, never headers, bodies or cookies. Browser: `VITE_SENTRY_DSN` at build time;
+  the SDK loads as its own chunk only then, and route errors are reported.
+- Tests: server 215 (client routes and `/index.html` with the CSP hash, asset and service
+  worker caching, API errors untouched, API-only without a build, Sentry config).
+- Smoke test of the real image (throwaway script, 1440 px, `NODE_ENV=production` container on
+  the Docker Mongo). All 5 pass:
+  - sign-in sets an httpOnly, Secure, SameSite=Strict cookie;
+  - 13 main pages load with no CSP violation or console error;
+  - Socket.IO works and a reload keeps the session;
+  - the AI answer streams through the container;
+  - the service worker registers.
+
+**How to run**
+
+See README "Deploy": `docker build -t factoryflow .` then run with a production env file, or
+deploy `render.yaml` on Render with MongoDB Atlas.
+
+**Known gaps**
+
+- Not deployed to a live Render account from here (needs your Render, Atlas and SMTP accounts).
+- Production needs a real SMTP server (invites and password resets go by email).

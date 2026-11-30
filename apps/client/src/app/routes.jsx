@@ -1,8 +1,9 @@
-import { lazy } from 'react';
+import { lazy, useEffect } from 'react';
 import { useRouteError } from 'react-router-dom';
 import { PERMISSIONS } from '@factoryflow/shared';
 import { ErrorState, Panel } from '../components/ui';
 import AppShell from '../layout/AppShell.jsx';
+import { reportError } from '../lib/monitoring.js';
 import { AuthBootstrap, PublicOnly, RequireAuth, RequirePermission } from '../auth/guards.jsx';
 import AdminAudit, { AdminIndex } from '../pages/AdminAudit.jsx';
 import AuthLayout from '../pages/auth/AuthLayout.jsx';
@@ -44,6 +45,7 @@ const P = PERMISSIONS;
 /** Renders inside the shell, so a failing page (or chunk) does not take the navigation down. */
 export function RouteError() {
   const error = useRouteError();
+  useEffect(() => reportError(error), [error]);
   return (
     <Panel>
       <ErrorState

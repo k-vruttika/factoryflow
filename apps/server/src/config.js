@@ -105,6 +105,13 @@ const envSchema = z
     /** AI requests (chat questions and fix proposals) per user per window. */
     AI_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(60),
     AI_RATE_LIMIT_WINDOW: duration('1h'),
+
+    // ---- deployment ----
+    /** Built web client to serve from the API (one origin). Default in production: apps/client/dist. */
+    CLIENT_DIST_DIR: z.string().optional(),
+    /** Error tracking: off unless set. */
+    SENTRY_DSN: z.url().optional(),
+    SENTRY_ENVIRONMENT: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.AI_PROVIDER === 'gemini' && !env.GEMINI_API_KEY) {

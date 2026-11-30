@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { ZodError } from 'zod';
 import { ERROR_CODES } from '@factoryflow/shared';
 import { AppError, notFound } from '../errors.js';
+import { reportError } from '../services/monitoring.js';
 
 export function notFoundHandler(req, _res, next) {
   next(notFound(`Route not found: ${req.method} ${req.originalUrl.split('?')[0]}`));
@@ -38,7 +39,10 @@ function normalise(err) {
 // Express recognises error handlers by their four-argument signature.
 export function errorHandler(err, req, res, _next) {
   const appErr = normalise(err);
-  if (appErr.status >= 500) req.log?.error({ err }, 'Unhandled error');
+  if (appErr.status >= 500) {
+    req.log?.error({ err }, 'Unhandled error');
+    reportError(err, req);
+  }
   res.status(appErr.status).json({
     error: { code: appErr.code, message: appErr.message, details: appErr.details },
   });

@@ -21,6 +21,7 @@
     "@agendajs/mongo-backend": "^4.0.5",
     "@factoryflow/shared": "*",
     "@factoryflow/sim-engine": "*",
+    "@sentry/node": "^11.21.0",
     "agenda": "^6.2.8",
     "bcrypt": "^6.0.0",
     "cookie-parser": "^1.4.7",
