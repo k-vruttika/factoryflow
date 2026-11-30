@@ -456,3 +456,74 @@ test('the engine source uses no Node or DOM APIs', () => {
     assert.doesNotMatch(src, /Math\.random/, `${file} must use the seeded generator`);
   }
 });
+
+describe('forced breakdowns (experiments with a known ground truth)', () => {
+  const line = (over = {}) => ({
+    stations: ['M01', 'M02', 'M03'].map((code, i) => ({
+      id: `s${i}`,
+      code,
+      speed: 60,
+      cycleTime: { kind: 'fixed', value: 1 },
+      mtbfMin: 1e6,
+      mttrMin: 1,
+      changeover: { sameTypeMin: 0, crossTypeMin: 0 },
+      rejectRate: 0,
+      bufferCapacity: 5,
+    })),
+    breakdowns: false,
+    ...over,
+  });
+
+  test('stops the machine at the set time for the set repair time', () => {
+    const r = simulate(
+      line({ forcedBreakdowns: [{ stationId: 's1', atMin: 120, repairMin: 30 }] }),
+      {
+        seed: 3,
+        shiftMinutes: 240,
+        events: true,
+        trace: true,
+      },
+    );
+    const events = r.log.filter((e) => e.machineId === 's1');
+    assert.deepEqual(
+      events.map((e) => [e.type, e.t]),
+      [
+        ['breakdown', 7200],
+        ['repair', 9000],
+      ],
+    );
+    const down = r.trace.machines[1].periods.filter((p) => p.cause === 'breakdown');
+    assert.deepEqual(
+      down.map((p) => [p.start, p.end]),
+      [[7200, 9000]],
+    );
+    // 30 of 240 minutes lost at 60/min on a balanced line.
+    assert.ok(r.kpis.output < 240 * 60 - 1500);
+  });
+
+  test('overlapping stops merge, and the random failure chain carries on', () => {
+    const cfg = line({
+      breakdowns: true,
+      forcedBreakdowns: [
+        { stationId: 's0', atMin: 10, repairMin: 20 },
+        { stationId: 's0', atMin: 20, repairMin: 30 },
+      ],
+    });
+    cfg.stations[0].mtbfMin = 30;
+    cfg.stations[0].mttrMin = 2;
+    const r = simulate(cfg, { seed: 11, shiftMinutes: 480, events: true });
+    const s0 = r.log.filter((e) => e.machineId === 's0');
+    const forcedRepair = s0.find((e) => e.type === 'repair' && e.t === 3000);
+    assert.ok(forcedRepair, 'the second stop ends at 50 min');
+    assert.ok(
+      !s0.some((e) => e.type === 'repair' && e.t === 1800),
+      'the first repair is superseded',
+    );
+    // Random breakdowns still happen after the forced stops.
+    assert.ok(s0.filter((e) => e.type === 'breakdown' && e.t > 3000).length > 3);
+    assert.throws(
+      () => simulate(line({ forcedBreakdowns: [{ stationId: 'nope', atMin: 1, repairMin: 1 }] })),
+      /unknown machine/,
+    );
+  });
+});

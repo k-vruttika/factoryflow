@@ -41,11 +41,13 @@ describe('detectBottlenecks', () => {
     };
     const r = detectBottlenecks(trace, { end: 400 });
     // A's period [0,160) is longer until B's [120,400) exists; B's is longer, so B from 120.
+    // A's hold is split where it broke down, so the breakdown keeps its own interval.
     assert.deepEqual(
-      r.intervals.map((iv) => [iv.machineId, iv.start, iv.end]),
+      r.intervals.map((iv) => [iv.machineId, iv.start, iv.end, iv.cause]),
       [
-        ['A', 0, 120],
-        ['B', 120, 400],
+        ['A', 0, 100, 'process'],
+        ['A', 100, 120, 'breakdown'],
+        ['B', 120, 400, 'process'],
       ],
     );
     assert.equal(r.shifts.length, 1);
@@ -65,8 +67,15 @@ describe('detectBottlenecks', () => {
     );
     assert.equal(r.primaryId, 'B');
     assert.equal(r.machines[1].share, 0.7);
-    assert.deepEqual(r.intervals[0].causes, {
+    // The hold's causes add up over its intervals.
+    assert.deepEqual(r.machines[0].causes, {
       process: 100,
+      rework: 0,
+      changeover: 0,
+      breakdown: 20,
+    });
+    assert.deepEqual(r.intervals[1].causes, {
+      process: 0,
       rework: 0,
       changeover: 0,
       breakdown: 20,

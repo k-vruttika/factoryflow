@@ -1,0 +1,5432 @@
+{
+  "shiftMinutes": 480,
+  "seeds": 50,
+  "scenarios": [
+    {
+      "id": "base",
+      "title": "No injection (control)",
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": "shift"
+      }
+    },
+    {
+      "id": "slow",
+      "title": "M03 slowed by 30%",
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": "shift"
+      }
+    },
+    {
+      "id": "breakdown",
+      "title": "M02 forced breakdown at 2 h for 30 min",
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": {
+          "atMin": 120,
+          "forMin": 30
+        }
+      }
+    },
+    {
+      "id": "rework",
+      "title": "M04 reject rate 60%, rework back to M03",
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": "shift"
+      }
+    },
+    {
+      "id": "changeover",
+      "title": "Product change at about 2 h, 45 min cross-type changeover on M05",
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": "changeover:m5"
+      }
+    }
+  ],
+  "scores": {
+    "runs": 250,
+    "detection": {
+      "byScenario": {
+        "slow": {
+          "n": 50,
+          "utilisation": 1,
+          "apm": 1,
+          "ours": 1
+        },
+        "breakdown": {
+          "n": 50,
+          "utilisation": 0.38,
+          "apm": 1,
+          "ours": 1
+        },
+        "rework": {
+          "n": 50,
+          "utilisation": 1,
+          "apm": 1,
+          "ours": 1
+        },
+        "changeover": {
+          "n": 50,
+          "utilisation": 0.12,
+          "apm": 1,
+          "ours": 1
+        }
+      },
+      "overall": {
+        "utilisation": 0.625,
+        "apm": 1,
+        "ours": 1
+      }
+    },
+    "attribution": {
+      "ours": {
+        "accuracy": 1,
+        "perCause": {
+          "process": {
+            "precision": 1,
+            "recall": 1,
+            "support": 100
+          },
+          "rework": {
+            "precision": 1,
+            "recall": 1,
+            "support": 50
+          },
+          "changeover": {
+            "precision": 1,
+            "recall": 1,
+            "support": 50
+          },
+          "breakdown": {
+            "precision": 1,
+            "recall": 1,
+            "support": 50
+          }
+        }
+      },
+      "baseline": {
+        "accuracy": 0.6,
+        "perCause": {
+          "process": {
+            "precision": 0.5,
+            "recall": 1,
+            "support": 100
+          },
+          "rework": {
+            "precision": 1,
+            "recall": 1,
+            "support": 50
+          },
+          "changeover": {
+            "precision": null,
+            "recall": 0,
+            "support": 50
+          },
+          "breakdown": {
+            "precision": null,
+            "recall": 0,
+            "support": 50
+          }
+        }
+      }
+    }
+  },
+  "reworkSweep": [
+    {
+      "rejectRate": 0.1,
+      "n": 30,
+      "recall": 0,
+      "machine": 1
+    },
+    {
+      "rejectRate": 0.2,
+      "n": 30,
+      "recall": 0,
+      "machine": 1
+    },
+    {
+      "rejectRate": 0.3,
+      "n": 30,
+      "recall": 0,
+      "machine": 1
+    },
+    {
+      "rejectRate": 0.4,
+      "n": 30,
+      "recall": 0,
+      "machine": 1
+    },
+    {
+      "rejectRate": 0.5,
+      "n": 30,
+      "recall": 0,
+      "machine": 1
+    },
+    {
+      "rejectRate": 0.6,
+      "n": 30,
+      "recall": 1,
+      "machine": 1
+    }
+  ],
+  "results": [
+    {
+      "scenario": "base",
+      "seed": 1,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M01"
+      },
+      "ours": {
+        "machine": "M01",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 2,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 3,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 4,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M01"
+      },
+      "ours": {
+        "machine": "M01",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 5,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 6,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M05",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M01"
+      },
+      "ours": {
+        "machine": "M01",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 7,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 8,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 9,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 10,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 11,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 12,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 13,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 14,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M01"
+      },
+      "ours": {
+        "machine": "M01",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 15,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M01"
+      },
+      "ours": {
+        "machine": "M01",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 16,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 17,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 18,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M05",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 19,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M01"
+      },
+      "ours": {
+        "machine": "M01",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 20,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 21,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 22,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M05",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 23,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 24,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M01"
+      },
+      "ours": {
+        "machine": "M01",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 25,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 26,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M01"
+      },
+      "ours": {
+        "machine": "M01",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 27,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 28,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 29,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 30,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M05",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M01"
+      },
+      "ours": {
+        "machine": "M01",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 31,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 32,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M01"
+      },
+      "ours": {
+        "machine": "M01",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 33,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 34,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 35,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M05",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 36,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 37,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 38,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 39,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M05",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 40,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 41,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 42,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M01"
+      },
+      "ours": {
+        "machine": "M01",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 43,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 44,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M01"
+      },
+      "ours": {
+        "machine": "M01",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 45,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M01"
+      },
+      "ours": {
+        "machine": "M01",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 46,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M01"
+      },
+      "ours": {
+        "machine": "M01",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 47,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 48,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 49,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M01"
+      },
+      "ours": {
+        "machine": "M01",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "base",
+      "seed": 50,
+      "truth": {
+        "machines": null,
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 1,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 2,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 3,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 4,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 5,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 6,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 7,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 8,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 9,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 10,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 11,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 12,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 13,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 14,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 15,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 16,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 17,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 18,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 19,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 20,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 21,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 22,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 23,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 24,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 25,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 26,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 27,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 28,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 29,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 30,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 31,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 32,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 33,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 34,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 35,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 36,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 37,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 38,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 39,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 40,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 41,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 42,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 43,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 44,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 45,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 46,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 47,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 48,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 49,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "slow",
+      "seed": 50,
+      "truth": {
+        "machines": ["M03"],
+        "cause": "process",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "process",
+        "label": "process"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 1,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 2,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 3,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 4,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 5,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 6,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M05",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 7,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 8,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 9,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 10,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 11,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 12,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 13,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 14,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 15,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 16,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 17,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M05",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 18,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M05",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 19,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 20,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 21,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 22,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M05",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 23,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 24,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 25,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 26,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 27,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 28,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 29,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 30,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M05",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 31,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 32,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 33,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 34,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 35,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 36,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 37,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 38,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 39,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 40,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 41,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 42,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 43,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 44,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 45,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 46,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 47,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 48,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 49,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "breakdown",
+      "seed": 50,
+      "truth": {
+        "machines": ["M02"],
+        "cause": "breakdown",
+        "window": [7200, 9000]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M02"
+      },
+      "ours": {
+        "machine": "M02",
+        "cause": "breakdown",
+        "label": "breakdown"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 1,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 2,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 3,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 4,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 5,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 6,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 7,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 8,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 9,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 10,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 11,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 12,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 13,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 14,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 15,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 16,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 17,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 18,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 19,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 20,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 21,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 22,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 23,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 24,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 25,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 26,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 27,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 28,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 29,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 30,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 31,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 32,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 33,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 34,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 35,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 36,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 37,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 38,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 39,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 40,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 41,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 42,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 43,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 44,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 45,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 46,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 47,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 48,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M04"
+      },
+      "ours": {
+        "machine": "M04",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 49,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "rework",
+      "seed": 50,
+      "truth": {
+        "machines": ["M03", "M04"],
+        "cause": "rework",
+        "window": [0, 28800]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "rework"
+      },
+      "apm": {
+        "machine": "M03"
+      },
+      "ours": {
+        "machine": "M03",
+        "cause": "rework",
+        "label": "rework"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 1,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8941.259870350583, 11641.259870350583]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 2,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [9706.064771773797, 12406.064771773797]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 3,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [9279.153800303551, 11979.153800303551]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 4,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8948.44740358182, 11648.44740358182]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 5,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [9235.68100932986, 11935.68100932986]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 6,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [9628.862916547876, 12328.862916547876]
+      },
+      "utilisation": {
+        "machine": "M05",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 7,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [9185.863097621215, 11885.863097621215]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 8,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8961.570580415151, 11661.570580415151]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 9,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [10251.949513110378, 12951.949513110378]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 10,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8939.124560830469, 11639.124560830469]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 11,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [9772.325644992072, 12472.325644992072]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 12,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8939.113735669966, 11639.113735669966]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 13,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8990.947896372592, 11690.947896372592]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 14,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8951.756458716312, 11651.756458716312]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 15,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [10972.440629320665, 13672.440629320665]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 16,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8943.149195857479, 11643.149195857479]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 17,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [12099.400723368826, 14799.400723368826]
+      },
+      "utilisation": {
+        "machine": "M05",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 18,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8935.171440191927, 11635.171440191927]
+      },
+      "utilisation": {
+        "machine": "M05",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 19,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8944.132895382505, 11644.132895382505]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 20,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [9430.644530192363, 12130.644530192363]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 21,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8945.492482670417, 11645.492482670417]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 22,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8928.585022503381, 11628.585022503381]
+      },
+      "utilisation": {
+        "machine": "M05",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 23,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8938.041565286001, 11638.041565286001]
+      },
+      "utilisation": {
+        "machine": "M05",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 24,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8939.566267410397, 11639.566267410397]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 25,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [9945.01283058036, 12645.01283058036]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 26,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8947.84647417145, 11647.84647417145]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 27,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [9155.286646645565, 11855.286646645565]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 28,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [10160.015285428844, 12860.015285428844]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 29,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8939.849924009395, 11639.849924009395]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 30,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8943.559547061552, 11643.559547061552]
+      },
+      "utilisation": {
+        "machine": "M05",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 31,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8942.759014410298, 11642.759014410298]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 32,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8945.16416908273, 11645.16416908273]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 33,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8937.37492563896, 11637.37492563896]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 34,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8930.664688662735, 11630.664688662735]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 35,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8944.638551291193, 11644.638551291193]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 36,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8953.409538492702, 11653.409538492702]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 37,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [9257.18870541789, 11957.18870541789]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 38,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8940.864376028012, 11640.864376028012]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 39,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8947.461270988202, 11647.461270988202]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 40,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [9723.166313794465, 12423.166313794465]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 41,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8935.169454588426, 11635.169454588426]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 42,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8948.771326425927, 11648.771326425927]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 43,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8961.253551553526, 11661.253551553526]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 44,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8936.628206432079, 11636.628206432079]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 45,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [9244.818929355702, 11944.818929355702]
+      },
+      "utilisation": {
+        "machine": "M03",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 46,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8962.056895454984, 11662.056895454984]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 47,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [10669.440067640862, 13369.440067640862]
+      },
+      "utilisation": {
+        "machine": "M04",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 48,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [9097.231596978447, 11797.231596978447]
+      },
+      "utilisation": {
+        "machine": "M02",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 49,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [9327.207557817617, 12027.207557817617]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    },
+    {
+      "scenario": "changeover",
+      "seed": 50,
+      "truth": {
+        "machines": ["M05"],
+        "cause": "changeover",
+        "window": [8935.004557404656, 11635.004557404656]
+      },
+      "utilisation": {
+        "machine": "M01",
+        "cause": "process"
+      },
+      "apm": {
+        "machine": "M05"
+      },
+      "ours": {
+        "machine": "M05",
+        "cause": "changeover",
+        "label": "changeover"
+      }
+    }
+  ]
+}

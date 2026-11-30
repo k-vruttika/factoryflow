@@ -88,6 +88,35 @@ function smooth(intervals, minSec) {
   return list;
 }
 
+/**
+ * Split a hold [start, end) of machine `m` at its breakdowns and changeovers lasting at least
+ * `minSec` (touching periods of the same cause joined). Returns plain { machineId, start, end }.
+ */
+function splitByDisruption(hold, m, minSec) {
+  if (!m) return [hold];
+  const runs = [];
+  for (const p of m.periods) {
+    if (p.end <= hold.start || p.start >= hold.end) continue;
+    if (p.cause !== 'breakdown' && p.cause !== 'changeover') continue;
+    const a = Math.max(hold.start, p.start);
+    const b = Math.min(hold.end, p.end);
+    const last = runs.at(-1);
+    if (last && last.cause === p.cause && last.end >= a) last.end = Math.max(last.end, b);
+    else runs.push({ cause: p.cause, start: a, end: b });
+  }
+  const cuts = runs.filter((r) => r.end - r.start >= Math.max(minSec, 1));
+  if (!cuts.length) return [hold];
+  const out = [];
+  let at = hold.start;
+  for (const r of cuts) {
+    if (r.start > at) out.push({ machineId: hold.machineId, start: at, end: r.start });
+    out.push({ machineId: hold.machineId, start: r.start, end: r.end });
+    at = r.end;
+  }
+  if (at < hold.end) out.push({ machineId: hold.machineId, start: at, end: hold.end });
+  return out;
+}
+
 /** Incident from the log that best explains an interval of `machineId` with `cause`. */
 function evidenceFor(log, machineId, cause, start, end) {
   if (!log?.length) return null;
@@ -196,7 +225,8 @@ export function detectBottlenecks(trace, options = {}) {
   }
 
   const byId = new Map(machines.map((m) => [m.id, m]));
-  const intervals = smooth(joinSame(raw), options.minIntervalSec ?? 0).map((iv) => {
+  const minSec = options.minIntervalSec ?? 0;
+  const tag = (iv) => {
     const m = byId.get(iv.machineId);
     if (!m) return { ...iv, cause: null, causeShare: 0, causes: ZERO_CAUSES(), evidence: null };
     const causes = causesWithin(m.periods, iv.start, iv.end);
@@ -209,11 +239,19 @@ export function detectBottlenecks(trace, options = {}) {
       causes,
       evidence: evidenceFor(options.log, iv.machineId, cause, iv.start, iv.end),
     };
-  });
+  };
+  // Holds: how long each machine held the bottleneck. Shifts and shares are about holds.
+  const holds = smooth(joinSame(raw), minSec).map(tag);
+  // Timeline intervals: a hold split where its machine broke down or changed over for at least
+  // minSec, so a short disruption inside a long hold keeps its own cause instead of being
+  // outvoted by processing time (found by the section 14 evaluation).
+  const intervals = holds.flatMap((h) =>
+    splitByDisruption(h, byId.get(h.machineId), minSec).map(tag),
+  );
 
   const shifts = [];
   let prev = null;
-  for (const iv of intervals) {
+  for (const iv of holds) {
     if (iv.machineId === null) continue;
     if (prev && prev.machineId !== iv.machineId) {
       // Shifting phase: overlap of the old bottleneck's and the new one's active periods.
@@ -241,7 +279,7 @@ export function detectBottlenecks(trace, options = {}) {
   const summary = machines.map((m) => {
     const causes = ZERO_CAUSES();
     let sec = 0;
-    for (const iv of intervals) {
+    for (const iv of holds) {
       if (iv.machineId !== m.id) continue;
       sec += iv.end - iv.start;
       for (const c of ACTIVE_CAUSES) causes[c] += iv.causes[c];

@@ -14,6 +14,9 @@
 //   from that machine, the unit goes back to the route's target machine (a priority rework
 //   queue) and counts as rework until it passes the machine that rejected it; after
 //   `maxAttempts` reworks, or without a route, it is scrapped.
+// - Forced breakdowns (`config.forcedBreakdowns`, for experiments with a known ground truth):
+//   [{ stationId, atMin, repairMin }] stops that machine at a set time for a set repair time,
+//   on top of (and independent of) its random breakdowns.
 //
 // Every machine records the time it spends in each state. Active states carry their cause tag
 // (process, rework, changeover, breakdown); waiting states are blocked and starved.
@@ -91,7 +94,14 @@ function prepare(config) {
     routes[from] = { to, maxAttempts: r.maxAttempts ?? 1 };
   }
   const batches = (config.batches ?? []).filter((b) => b.quantity > 0);
-  return { stations, arrival, routes, batches };
+  const forced = (config.forcedBreakdowns ?? []).map((f) => {
+    const i = index.get(f.stationId);
+    if (i === undefined) fail('a forced breakdown names an unknown machine');
+    if (!(f.atMin >= 0) || !(f.repairMin > 0))
+      fail('a forced breakdown needs atMin ≥ 0 and repairMin > 0');
+    return { i, atSec: f.atMin * 60, repairSec: f.repairMin * 60 };
+  });
+  return { stations, arrival, routes, batches, forced };
 }
 
 /**
@@ -102,7 +112,7 @@ function prepare(config) {
  *   change and cause-tagged period per machine), shouldStop (() => boolean, polled).
  */
 export function simulate(config, options = {}) {
-  const { stations: cfgs, arrival, routes, batches } = prepare(config);
+  const { stations: cfgs, arrival, routes, batches, forced } = prepare(config);
   const seed = toSeed(options.seed ?? 1);
   const shiftSec = (options.shiftMinutes ?? 480) * 60;
   const warmSec = Math.min((options.warmupMinutes ?? config.warmupMin ?? 0) * 60, shiftSec);
@@ -423,23 +433,43 @@ export function simulate(config, options = {}) {
     tryStart(s);
   }
 
-  function onBreakdown(s) {
+  function onBreakdown(s, ev) {
+    if (s.down) {
+      // Already down (a forced and a random breakdown met): a random failure waits for the
+      // repair; a forced one extends the stop to its own end.
+      if (!ev.forced) q.push({ t: s.upAt + 1e-6, type: 'breakdown', s: s.i });
+      else if (now + ev.forced > s.upAt) {
+        s.upAt = now + ev.forced;
+        q.push({ t: s.upAt, type: 'repair', s: s.i, forced: true, extends: true });
+      }
+      return;
+    }
     s.down = true;
     if (counting()) s.breakdowns += 1;
     if (s.timer) {
       s.paused = { type: s.timer.type, remaining: s.timer.t - now };
       s.timer = null;
     }
-    const repairSec = s.failRng.exponential(s.cfg.mttrMin * 60);
+    // A random failure owns the machine's failure chain: its repair draws the next one.
+    if (!ev.forced) s.chain = true;
+    const repairSec = ev.forced ?? s.failRng.exponential(s.cfg.mttrMin * 60);
+    s.upAt = now + repairSec;
     record('breakdown', s, { durationSec: repairSec });
     refresh(s);
-    q.push({ t: now + repairSec, type: 'repair', s: s.i });
+    q.push({ t: s.upAt, type: 'repair', s: s.i, forced: Boolean(ev.forced) });
   }
 
-  function onRepair(s) {
+  function onRepair(s, ev) {
+    // A repair superseded by a longer stop does nothing.
+    if (!s.down || ev.t < s.upAt) return;
     s.down = false;
     record('repair', s);
-    q.push({ t: now + s.failRng.exponential(s.cfg.mtbfMin * 60), type: 'breakdown', s: s.i });
+    // Only after a random failure is the next one drawn (one chain per machine), even when a
+    // forced stop made the repair later.
+    if (s.chain && breakdownsOn) {
+      s.chain = false;
+      q.push({ t: now + s.failRng.exponential(s.cfg.mtbfMin * 60), type: 'breakdown', s: s.i });
+    }
     if (s.paused) {
       setTimer(s, s.paused.type, s.paused.remaining);
       s.paused = null;
@@ -457,6 +487,7 @@ export function simulate(config, options = {}) {
       q.push({ t: s.failRng.exponential(s.cfg.mtbfMin * 60), type: 'breakdown', s: s.i });
     }
   }
+  for (const f of forced) q.push({ t: f.atSec, type: 'breakdown', s: f.i, forced: f.repairSec });
   if (saturated) tryStart(S[0]);
   else q.push({ t: arrivalRng.exponential(60 / arrival.ratePerMin), type: 'arrival' });
 
@@ -488,10 +519,10 @@ export function simulate(config, options = {}) {
         onRework(s, ev.unit);
         break;
       case 'breakdown':
-        onBreakdown(s);
+        onBreakdown(s, ev);
         break;
       case 'repair':
-        onRepair(s);
+        onRepair(s, ev);
         break;
       default:
         throw new Error(`Unknown event ${ev.type}`);

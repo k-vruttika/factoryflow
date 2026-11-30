@@ -1205,3 +1205,42 @@ See README.md. In short: `npm install`, create `apps/server/.env` from `.env.exa
 
 - A simulated breakdown links to the machine's latest real breakdown work order, not to one
   created by the simulation (simulations do not create work orders).
+
+## Phase 14 — Evaluation against injected ground truth (SYNOPSIS 14)
+
+**Built**
+
+- Engine: forced breakdowns (`config.forcedBreakdowns: [{ stationId, atMin, repairMin }]`).
+  They stop a machine at a set time for a set repair, independent of its random failures:
+  overlapping stops merge, and the random failure chain continues. Runs without the field are
+  unchanged.
+- Evaluation harness (`packages/sim-engine/src/evaluation.js`, pure). A balanced five-machine
+  line gets one injected disruption per scenario: control, M03 slowed 30%, M02 forced
+  breakdown at 2 h for 30 min, M04 rejects with rework to M03, a 45-minute changeover on M05.
+  Three methods are scored over N seeds: the utilisation method, the Active Period Method and
+  ours (APM plus causes). Outputs are detection accuracy per scenario, cause precision and
+  recall per cause against a dominant-state baseline, and a rework sensitivity sweep.
+  `npm run eval` writes `docs/results/evaluation.md` and `evaluation.json` (50 seeds, about
+  35 s). A 4-seed version runs in `npm run check`.
+- Results (50 seeds): detection ours/APM 100%, utilisation method 62.5% (38% on the
+  breakdown, 12% on the changeover); attribution ours 100%, baseline 60%. Rework is attributed
+  only from a 60% reject rate (it must take most of the bottleneck's active time); this is
+  listed as a limit.
+- Fixed from what the evaluation found: a short breakdown or changeover inside a long
+  bottleneck hold was outvoted by processing time, so the timeline labelled it "process"
+  (interval labels were right for only 55% of breakdowns and 80% of changeovers). Detection now
+  splits a hold's timeline intervals at breakdowns and changeovers of at least a minute; shift
+  records and shares are unchanged (they are per hold). Labels are now 100% right.
+- Tests: engine 33 (forced breakdowns, the split timeline, the evaluation thresholds).
+- Browser check (throwaway script, 1440 px, seeded data). Both pass: a seeded run's timeline
+  has its own breakdown intervals; Bottleneck Intelligence shows them in the breakdown colour.
+
+**How to run**
+
+`npm run eval` (set `EVAL_SEEDS` for more or fewer seeds), then read
+`docs/results/evaluation.md`.
+
+**Known gaps**
+
+- One line shape and one disruption per scenario.
+- The AI, prediction, optimisation, load and usability rows of section 14 are not measured.

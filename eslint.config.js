@@ -48,6 +48,11 @@ export default [
     files: ['packages/**/*.test.js'],
     languageOptions: { globals: globals.node },
   },
+  // The evaluation runner (npm run eval) writes result files: it runs in Node.
+  {
+    files: ['packages/sim-engine/eval/**/*.js'],
+    languageOptions: { globals: globals.node },
+  },
   {
     files: ['apps/server/**/*.test.js'],
     languageOptions: { globals: { ...globals.node, ...globals.jest } },
