@@ -8,6 +8,7 @@ import { connectWithRetry } from './db.js';
 import { createApp } from './app.js';
 import { createJobQueue } from './jobs/queue.js';
 import { attachRealtime } from './realtime/socket.js';
+import { startMachineWatch } from './services/machine-watch.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(here, '..', '.env'), quiet: true });
@@ -31,6 +32,7 @@ const server = app.listen(config.PORT, () => {
 });
 // Socket.IO shares the HTTP server (same port, path /socket.io).
 const realtime = attachRealtime({ httpServer: server, config, logger });
+let machineWatch = null;
 
 connectWithRetry({
   uri: config.MONGODB_URI,
@@ -39,6 +41,10 @@ connectWithRetry({
   logger,
 })
   .then(() => jobs.start(mongoose.connection.db))
+  .then(() => {
+    // Breakdowns open work orders through a change stream (module 16).
+    machineWatch = startMachineWatch({ logger });
+  })
   .then(() => logger.info({ jobs: jobs.state, workers: config.SIM_WORKERS }, 'Job queue started'))
   .catch((err) => {
     // connectWithRetry already logged; the API cannot do useful work without the database.
@@ -48,6 +54,7 @@ connectWithRetry({
 
 async function shutdown(signal) {
   logger.info({ signal }, 'Shutting down');
+  await machineWatch?.stop().catch(() => {});
   await realtime.close().catch(() => {});
   server.close();
   await jobs.stop().catch(() => {});

@@ -17,6 +17,15 @@ import { SIMULATIONS_MOUNT, createSimulationsRouter } from './routes/simulations
 import { ANALYSIS_MOUNT, createAnalysisRouter } from './routes/analysis.js';
 import { ORDERS_MOUNT, createOrdersRouter } from './routes/orders.js';
 import { QC_MOUNT, TRACE_MOUNT, createQcRouter, createTraceRouter } from './routes/qc.js';
+import {
+  MAINTENANCE_MOUNT,
+  NOTIFICATIONS_MOUNT,
+  WORK_ORDERS_MOUNT,
+  createMaintenanceRouter,
+  createNotificationsRouter,
+  createWorkOrdersRouter,
+} from './routes/maintenance.js';
+import { configureNotifier } from './services/notify.js';
 import { SCHEDULES_MOUNT, createSchedulesRouter } from './routes/schedules.js';
 import {
   INVENTORY_MOUNT,
@@ -43,6 +52,8 @@ export function createApp({
   mailer = createMailer(config, logger),
   jobs = createJobQueue({ config, logger }),
 }) {
+  // Alerts (module 17) email through this app's mailer and link to APP_URL.
+  configureNotifier({ mailer, config, logger });
   const app = express();
   app.disable('x-powered-by');
   if (config.TRUST_PROXY > 0) app.set('trust proxy', config.TRUST_PROXY);
@@ -83,6 +94,9 @@ export function createApp({
   app.use(`${API_PREFIX}${STOCK_MOVEMENTS_MOUNT}`, createStockMovementsRouter({ config }));
   app.use(`${API_PREFIX}${QC_MOUNT}`, createQcRouter({ config }));
   app.use(`${API_PREFIX}${TRACE_MOUNT}`, createTraceRouter({ config }));
+  app.use(`${API_PREFIX}${WORK_ORDERS_MOUNT}`, createWorkOrdersRouter({ config }));
+  app.use(`${API_PREFIX}${MAINTENANCE_MOUNT}`, createMaintenanceRouter({ config }));
+  app.use(`${API_PREFIX}${NOTIFICATIONS_MOUNT}`, createNotificationsRouter({ config }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

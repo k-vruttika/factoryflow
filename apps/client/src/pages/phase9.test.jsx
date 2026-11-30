@@ -290,6 +290,22 @@ describe('QC station', () => {
         hold: true,
       }),
     );
+    // The hold refreshes QC data; the alert itself is a notification for inspectors and managers.
+    act(() =>
+      serverEmit(E.NOTIFICATION_NEW, {
+        notification: {
+          id: 'n2',
+          type: 'qc.hold',
+          severity: 'critical',
+          title: 'QC hold on PO-2026-0001/1',
+          body: 'Reject rate 12.0% is above the 5% limit.',
+          link: `/trace/${BATCH_ID}`,
+          read: false,
+          createdAt: T,
+        },
+        unread: { total: 1, info: 0, warning: 0, critical: 1 },
+      }),
+    );
     expect(await screen.findByText('QC hold on PO-2026-0001/1')).toBeInTheDocument();
     expect(screen.getByText('Reject rate 12.0% is above the 5% limit.')).toBeInTheDocument();
   });

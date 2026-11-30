@@ -1,13 +1,15 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Pause, Play, RotateCcw, X } from 'lucide-react';
 import { CAUSE_LABELS, formatSimClock, formatSimDuration } from '@factoryflow/shared';
-import { IconButton } from '../../components/ui';
+import { Button, IconButton } from '../../components/ui';
 import { cn } from '../../lib/cn.js';
 import { CAUSE_BG } from '../bottlenecks/parts.jsx';
 import { StateShareBar } from '../simulations/parts.jsx';
 import { formatPercent } from '../simulations/format.js';
 import { inputClass } from '../line-designer/parts.jsx';
 import { STATE_LABELS, recentEvents } from './frames.js';
+import { ReportBreakdownDialog } from '../maintenance/parts.jsx';
 
 export const SPEEDS = [
   { value: 60, label: '60×' },
@@ -79,6 +81,7 @@ const stat = (ci, digits = 0) =>
 
 /** Machine inspector: the clicked machine's state now and its results over the run. */
 export function MachineInspector({ machine, frame, run, bottleneck, isBottleneck, onClose }) {
+  const [reporting, setReporting] = useState(false);
   if (!machine) return null;
   const result = run?.machines?.find((m) => m.id === machine.id);
   const bn = bottleneck?.machines?.find((m) => m.id === machine.id);
@@ -162,9 +165,16 @@ export function MachineInspector({ machine, frame, run, bottleneck, isBottleneck
           .
         </p>
       )}
-      <Link to={`/line-designer/${run?.lineId ?? ''}`} className="inline-block text-sm underline">
-        Open in Line Designer
-      </Link>
+      <div className="flex items-center justify-between gap-2">
+        <Link to={`/line-designer/${run?.lineId ?? ''}`} className="inline-block text-sm underline">
+          Open in Line Designer
+        </Link>
+        {/* The real machine (module 16): anyone on the floor can report it down. */}
+        <Button size="sm" variant="secondary" onClick={() => setReporting(true)}>
+          Report breakdown
+        </Button>
+      </div>
+      {reporting && <ReportBreakdownDialog machine={machine} onClose={() => setReporting(false)} />}
     </section>
   );
 }

@@ -17,6 +17,7 @@ import {
   toItemDto,
 } from '../models/index.js';
 import { publishToPlant } from '../realtime/bus.js';
+import { notifySoon } from './notify.js';
 
 /**
  * Change one item's stock and reservations and write the ledger row, inside `session`.
@@ -72,7 +73,17 @@ export async function applyMovement(
 export function announceLowStock(items) {
   for (const item of items) {
     if (item && isLowStock(item)) {
-      publishToPlant(item.plantId, SOCKET_EVENTS.INVENTORY_LOW_STOCK, { item: toItemDto(item) });
+      const dto = toItemDto(item);
+      publishToPlant(item.plantId, SOCKET_EVENTS.INVENTORY_LOW_STOCK, { item: dto });
+      // Plant managers, once per item per day (module 17).
+      notifySoon({
+        type: 'inventory.lowStock',
+        plantId: item.plantId,
+        title: `Low stock: ${item.name}`,
+        body: `${dto.available.toLocaleString('en-IN')} ${item.unit} available, reorder level ${item.reorderLevel.toLocaleString('en-IN')}.`,
+        link: '/inventory?tab=reorder',
+        dedupeKey: `lowStock:${item._id}:${new Date().toISOString().slice(0, 10)}`,
+      });
     }
   }
 }

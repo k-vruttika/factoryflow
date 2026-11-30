@@ -1,9 +1,9 @@
-import { Bell, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useDispatch } from 'react-redux';
-import { IconButton, Tooltip } from '../components/ui';
 import { paletteToggled } from '../store/uiSlice.js';
 import Breadcrumb from './Breadcrumb.jsx';
 import HealthDot from './HealthDot.jsx';
+import NotificationBell from './NotificationBell.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 import UserMenu from './UserMenu.jsx';
 import { shortcutLabel } from './shortcut.js';
@@ -29,12 +29,7 @@ export default function TopBar() {
         </button>
         <HealthDot />
         <ThemeToggle />
-        {/* TODO(later phase): notification feed and unread badge. */}
-        <Tooltip content="Notifications">
-          <IconButton label="Notifications">
-            <Bell className="h-5 w-5" aria-hidden="true" />
-          </IconButton>
-        </Tooltip>
+        <NotificationBell />
         <UserMenu />
       </div>
     </header>

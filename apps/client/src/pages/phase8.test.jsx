@@ -360,7 +360,7 @@ describe('inventory', () => {
     expect(within(ledger).getByText('+1,000')).toBeInTheDocument();
   });
 
-  test('a low-stock event shows a toast and refreshes inventory', async () => {
+  test('a low-stock event refreshes inventory; the alert comes as my notification', async () => {
     const api = mockApi(
       {
         'GET /inventory': list([item()]),
@@ -373,9 +373,26 @@ describe('inventory', () => {
     await waitFor(() => expect(currentSocket()?.connected).toBe(true));
     const before = api.calls('GET /inventory').length;
     act(() => serverEmit(E.INVENTORY_LOW_STOCK, { item: item({ available: 900, low: true }) }));
-    expect(await screen.findByText('Low stock: PET bottle 500 ml')).toBeInTheDocument();
-    expect(screen.getByText(/900 pcs available, reorder level 1,500/)).toBeInTheDocument();
     await waitFor(() => expect(api.calls('GET /inventory').length).toBeGreaterThan(before));
+    // Everyone's data refreshes; only those the alert rules name get a notification (module 17).
+    expect(screen.queryByText('Low stock: PET bottle 500 ml')).toBeNull();
+    act(() =>
+      serverEmit(E.NOTIFICATION_NEW, {
+        notification: {
+          id: 'n1',
+          type: 'inventory.lowStock',
+          severity: 'warning',
+          title: 'Low stock: PET bottle 500 ml',
+          body: '900 pcs available, reorder level 1,500.',
+          link: '/inventory?tab=reorder',
+          read: false,
+          createdAt: '2026-12-01T06:00:00.000Z',
+        },
+        unread: { total: 1, info: 0, warning: 1, critical: 0 },
+      }),
+    );
+    expect(await screen.findByText('Low stock: PET bottle 500 ml')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Notifications, 1 unread' })).toBeInTheDocument();
   });
 
   test('empty and error states', async () => {

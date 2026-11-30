@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import {
   acceptInviteSchema,
+  createWorkOrderSchema,
+  moveWorkOrderSchema,
+  notificationListQuerySchema,
+  reportBreakdownSchema,
+  updateWorkOrderSchema,
+  workOrderListQuerySchema,
   inspectionInputSchema,
   inspectionListQuerySchema,
   qcBatchesQuerySchema,
@@ -365,6 +371,82 @@ function planningPaths() {
           'Order, product, line and machine path, QC summary, units with their rework history (latest 500), packaging consumed (ledger) and simulated bottleneck shifts that point at the batch.',
         errors: nf,
       }),
+    },
+    '/work-orders': {
+      get: op('Maintenance', 'List work orders', {
+        query: workOrderListQuerySchema,
+        description:
+          'Needs handleMaintenance. board=true: open, assigned and in progress, plus done in the last 7 days.',
+      }),
+      post: op('Maintenance', 'Create a work order', {
+        requestBody: createWorkOrderSchema,
+        status: 201,
+        errors: { 400: 'Unknown machine, or the assignee is not a technician of this plant' },
+      }),
+    },
+    '/work-orders/{id}': {
+      get: op('Maintenance', 'One work order with its history', { path: id, errors: nf }),
+      patch: op('Maintenance', 'Edit title, description, priority or due date', {
+        path: id,
+        requestBody: updateWorkOrderSchema,
+        errors: { ...nf, ...v409 },
+      }),
+    },
+    '/work-orders/{id}/move': {
+      post: op('Maintenance', 'Move on the board (status, technician, resolution)', {
+        path: id,
+        requestBody: moveWorkOrderSchema,
+        description:
+          'Carries the version. Moves follow WORK_ORDER_MOVES; assigned and later need a technician, done needs a resolution. In progress puts the machine in maintenance; done (or a cancelled breakdown) brings it back running, records breakdown downtime and a preventive service date. A new technician gets workorder:assigned and a notification.',
+        errors: {
+          ...nf,
+          400: 'Not a technician of this plant',
+          409: 'Stale version or move not allowed',
+        },
+      }),
+    },
+    '/maintenance/machines': {
+      get: op('Maintenance', 'Machines with their live status'),
+    },
+    '/maintenance/machines/{id}/breakdown': {
+      post: op('Maintenance', 'Report a machine down', {
+        path: id,
+        requestBody: reportBreakdownSchema,
+        status: 202,
+        description:
+          'Anyone with dashboards. Audited. A change-stream listener then opens one breakdown work order (critical) and alerts technicians and plant managers, by email too.',
+        errors: { ...nf, 409: 'Already down' },
+      }),
+    },
+    '/maintenance/technicians': {
+      get: op('Maintenance', 'Technicians of the plant with their open work'),
+    },
+    '/maintenance/preventive': {
+      get: op('Maintenance', 'Preventive plan: interval, last service and next due per machine', {
+        description:
+          'Interval = 0.8 × MTBF in operating hours over the plant operating hours a day (from its shifts, 16 h without), at least a day.',
+      }),
+    },
+    '/maintenance/preventive/plan': {
+      post: op('Maintenance', 'Open the preventive work orders due within a day', {
+        status: 201,
+        description: 'The daily job does the same. One open preventive work order per machine.',
+      }),
+    },
+    '/notifications': {
+      get: op('Notifications', 'Your notifications', {
+        query: notificationListQuerySchema,
+        description: 'Newest first, with unread counts by severity. Deleted after 30 days (TTL).',
+      }),
+    },
+    '/notifications/unread-count': {
+      get: op('Notifications', 'Your unread notifications by severity'),
+    },
+    '/notifications/{id}/read': {
+      post: op('Notifications', 'Mark one read', { path: id, errors: nf }),
+    },
+    '/notifications/read-all': {
+      post: op('Notifications', 'Mark all read'),
     },
     '/stock-movements': {
       get: op('Inventory', 'The stock ledger (append-only)', { query: movementListQuerySchema }),
@@ -1303,6 +1385,8 @@ export function buildOpenApiSpec({ version }) {
       { name: 'Schedules' },
       { name: 'Inventory' },
       { name: 'Quality' },
+      { name: 'Maintenance' },
+      { name: 'Notifications' },
       { name: 'Platform' },
     ],
     paths,

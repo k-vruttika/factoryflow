@@ -12,6 +12,7 @@ const BUILT = [
   'command-center',
   'factory-3d',
   'inventory',
+  'maintenance',
   'orders-schedule',
   'qc-station',
   'line-designer',

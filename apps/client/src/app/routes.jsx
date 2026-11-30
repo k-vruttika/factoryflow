@@ -24,6 +24,7 @@ const LineDesignerEditor = lazy(() => import('../pages/LineDesignerEditor.jsx'))
 const ProductForm = lazy(() => import('../pages/products/ProductForm.jsx'));
 const RunDetail = lazy(() => import('../pages/simulations/RunDetail.jsx'));
 const Trace = lazy(() => import('../pages/Trace.jsx'));
+const Notifications = lazy(() => import('../pages/Notifications.jsx'));
 const CompareRuns = lazy(() => import('../pages/simulations/CompareRuns.jsx'));
 const Scenarios = lazy(() => import('../pages/simulations/Scenarios.jsx'));
 const ScenarioEditor = lazy(() => import('../pages/simulations/ScenarioEditor.jsx'));
@@ -104,6 +105,8 @@ export const routes = [
               { path: '/products/new', element: guarded(P.DESIGN_LINES, <ProductForm />) },
               // The page a batch QR code opens (module 15).
               { path: '/trace/:batchId', element: guarded(P.VIEW_DASHBOARDS, <Trace />) },
+              // Everyone signed in has their own notifications (module 17).
+              { path: '/notifications', element: <Notifications /> },
               {
                 path: '/simulation-runs/runs/:runId',
                 element: guarded(P.RUN_SIMULATIONS, <RunDetail />),

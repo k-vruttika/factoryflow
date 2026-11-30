@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { MACHINE_TYPE_VALUES, cycleTimeSchema } from '@factoryflow/shared';
+import { MACHINE_STATUS_VALUES, MACHINE_TYPE_VALUES, cycleTimeSchema } from '@factoryflow/shared';
 import { plantScoped } from '../lib/plant-scope.js';
 
 const { Schema } = mongoose;
@@ -32,6 +32,19 @@ const machineSchema = new Schema(
       crossTypeMin: { type: Number, required: true, min: 0 },
     },
     rejectRate: { type: Number, required: true, min: 0, max: 1 },
+    /**
+     * Live status (module 16). Not part of the line design: the designer never sends it and
+     * line saves never change it. A change to `down` is picked up by the change-stream listener
+     * (services/machine-watch.js), which opens a breakdown work order.
+     */
+    state: {
+      status: { type: String, enum: MACHINE_STATUS_VALUES, default: 'running' },
+      since: { type: Date, default: null },
+      reason: { type: String, default: '' },
+      workOrderId: { type: Schema.Types.ObjectId, ref: 'WorkOrder', default: null },
+      /** Last preventive service; the next one is due PM_FACTOR × MTBF later. */
+      lastPmAt: { type: Date, default: null },
+    },
   },
   { timestamps: true },
 );

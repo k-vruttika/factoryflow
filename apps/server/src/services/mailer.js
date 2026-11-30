@@ -56,6 +56,17 @@ export function createMailer(config, logger, transport) {
   }
 
   return {
+    /** A critical alert (module 17): breakdowns, QC holds. */
+    sendAlert: ({ to, name, title, body, link }) =>
+      send({
+        to,
+        subject: `[FactoryFlow] ${title}`,
+        text: [`Hello ${name},`, '', title, body, '', link ? `Open: ${link}` : '']
+          .filter((l) => l !== undefined)
+          .join('\n'),
+        link,
+        kind: 'alert',
+      }),
     sendInvite: (data) => send({ ...inviteMessage(data), link: data.link, kind: 'invite' }),
     sendPasswordReset: (data) => send({ ...resetMessage(data), link: data.link, kind: 'reset' }),
   };

@@ -13,6 +13,7 @@ export * from './analysis.js';
 export * from './planning.js';
 export * from './inventory.js';
 export * from './qc.js';
+export * from './maintenance.js';
 
 /** Machine-readable error codes used in the API error shape. */
 export const ERROR_CODES = Object.freeze({

@@ -921,3 +921,98 @@ See README.md. In short: `npm install`, create `apps/server/.env` from `.env.exa
   workbox-build); nothing of it ships in the app.
 - One e2e run failed to start its API right after the full test suite (once; the next three
   runs passed), probably memory pressure with Docker Desktop running.
+
+## Phase 10 — Maintenance Management (16) and Real-Time Alerts and Notifications (17)
+
+**Built**
+
+- Shared (`maintenance.js`): machine statuses; work order kinds (breakdown, preventive,
+  corrective), priorities and statuses (open, assigned, in progress, done, cancelled) with the
+  allowed moves and `moveProblem` (Assigned needs a technician, Done needs a resolution);
+  preventive interval = 0.8 × MTBF of running time ÷ operating hours a day from the plant shifts
+  (16 h if none), at least 1 day (`pmIntervalDays`, `nextPmDue`); work order, breakdown and
+  notification schemas; `ALERT_RULES` (who is told about what, how severe, and whether it is
+  emailed). Socket events `workorder:assigned`, `workorder:updated`, `machine:status`,
+  `notification:new`.
+- Server:
+  - Machines carry a `state` (running, down, maintenance; since, reason, work order, last
+    service). `workOrders` (WO-YYYY-NNNN per plant, history of every move, version for 409 on
+    stale moves, downtime for breakdowns). `notifications` per user, deleted after 30 days (TTL
+    index), with a dedupe key so a repeated alert is not stored twice.
+  - A breakdown opens a work order by itself: reporting a machine down (any signed-in user who
+    can see dashboards, `POST /maintenance/machines/:id/breakdown`) sets its state, and a
+    MongoDB change stream on machines opens one breakdown work order for it (a unique index
+    makes it exactly one, even with two API instances); a sweep at start-up catches machines
+    that went down while the watcher was off.
+  - Moving a work order (one transaction): In progress puts the machine in maintenance; Done or
+    Cancelled on a breakdown sets it running again and records the downtime; a finished
+    preventive service sets the machine's last service time.
+  - Preventive plan: a daily Agenda job (`maintenance.preventive`, also run at start-up) opens a
+    preventive work order for each machine whose service is due within a day, never two open
+    for the same machine. "Plan due services" runs it on demand.
+  - Notifications (`services/notify.js`): breakdown → technicians and plant managers
+    (critical, emailed); assigned → the technician; done → plant managers; preventive due →
+    technicians; QC hold → QC inspectors and plant managers (critical, emailed; replaces the
+    Phase 9 TODO); low stock → plant managers (once a day per item). Each is sent live to the
+    user's socket room with the new unread counts.
+  - Routes (plant-scoped, audited, in OpenAPI under Maintenance and Notifications):
+    `GET/POST /work-orders`, `GET/PATCH /work-orders/:id`, `POST /work-orders/:id/move`,
+    `GET /maintenance/machines`, `POST /maintenance/machines/:id/breakdown`,
+    `GET /maintenance/technicians`, `GET /maintenance/preventive`,
+    `POST /maintenance/preventive/plan`; `GET /notifications`, `GET /notifications/unread-count`,
+    `POST /notifications/:id/read`, `POST /notifications/read-all` (own notifications only).
+- Client:
+  - Maintenance (`/maintenance`): a kanban board (dnd-kit, mouse and keyboard) with optimistic
+    moves that go back if the server refuses, and the other user's version loaded on a 409;
+    moving to Assigned asks for the technician, Done asks what was done. Card drawer with the
+    history and "Move to …" buttons, new work order dialog, technician load. Machines tab with
+    the status of each machine and Report breakdown. Preventive plan tab (interval, last
+    service, next due, Overdue badge, open work order).
+  - Operators report a breakdown from the machine inspector on the Command Center and the
+    3D Factory.
+  - Notification bell in the top bar (unread count, orange when something critical is unread,
+    latest items, mark all read) and a notification centre (`/notifications`, unread filter,
+    open, mark read). Warning and critical notifications also pop up as toasts; the plant-wide
+    QC hold and low-stock toasts of earlier phases are replaced by these per-user ones.
+- Tests: shared 46 (moves and their rules, preventive intervals, schemas), server 183
+  (a reported breakdown opens one work order through the change stream and alerts; the start-up
+  sweep; assign, start, finish with the machine state and downtime; board list, manual work
+  orders, roles and plant scope; preventive planning without duplicates; notification list,
+  unread counts, read and read-all, own only; low-stock and QC-hold alerts), client 152 (bell
+  and centre, a live notification, board columns and technician load, assign asks for the
+  technician, done needs a resolution, live board refresh, machine status and reporting a
+  breakdown, preventive plan, operators kept out). E2E: 19/19. Optimistic rollback and the 409
+  reload on the board have no automated test yet.
+- Browser checks (throwaway Playwright script, 1440 px, seeded data on the Docker Mongo, a
+  screenshot per step, deleted afterwards). All pass:
+  1. An operator reports M02 down from the Command Center.
+  2. A breakdown work order opens by itself; the technician gets a live critical alert and the
+     bell count.
+  3. The manager drags the card to Assigned, picks the technician; the technician is told.
+  4. Starting the work puts M02 in maintenance.
+  5. Done with a resolution: M02 running again, downtime recorded, the manager is told.
+  6. Preventive plan: one open service per due machine; planning again opens none.
+  7. The notification centre lists the manager's notifications; mark all read clears the bell.
+  8. The breakdown alert is emailed (console transport in dev) to the technician and manager.
+  9. The board in the light theme.
+
+  The review found and fixed: the technician's name ran into their work count; the toast for
+  "nothing to plan" said "Nothing due yet" next to overdue machines that already had work orders.
+
+**How to run**
+
+1. `docker compose up -d mongo`, `npm run seed`, `npm run dev`.
+2. Sign in as `operator@factoryflow.local`, pick a machine on the Command Center, Report
+   breakdown. Then as `maintenance@factoryflow.local` or `manager@factoryflow.local` open
+   Maintenance and the bell.
+3. `npm run check`; `npm run e2e`.
+
+**Known gaps**
+
+- Machines go down only when someone reports it; the simulation does not set machine states,
+  and a breakdown does not stop the scheduled line.
+- On a freshly seeded plant every machine is already due for its first service (the seed has
+  no service history), so the start-up job opens one preventive work order per machine.
+- Spare parts and maintenance costs are not tracked on work orders.
+- Notifications have no per-user settings (mute, email on/off); email goes to every user of
+  the role in the plant.

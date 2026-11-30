@@ -3,9 +3,12 @@ import { MongoBackend } from '@agendajs/mongo-backend';
 import { ERROR_CODES } from '@factoryflow/shared';
 import { AppError } from '../errors.js';
 import { processRun, recoverRuns } from '../services/simulations.js';
+import { planPreventive } from '../services/maintenance.js';
 import { createSimPool } from './sim-pool.js';
 
 export const SIM_JOB = 'simulation.run';
+/** Daily: open preventive work orders that fall due (module 16). */
+export const PREVENTIVE_JOB = 'maintenance.preventive';
 export const JOB_COLLECTION = 'agendaJobs';
 /** Agenda retries an attempt that failed for an infrastructure reason this many times. */
 export const MAX_JOB_RETRIES = 2;
@@ -56,7 +59,14 @@ export function createJobQueue({ config, logger }) {
             removeOnComplete: true,
           },
         );
+        agenda.define(PREVENTIVE_JOB, async () => {
+          const created = await planPreventive();
+          if (created.length)
+            logger.info({ created: created.length }, 'Preventive work orders planned');
+        });
         await agenda.start();
+        // One recurring job for all instances (Agenda keeps a single document per name).
+        await agenda.every('24 hours', PREVENTIVE_JOB);
         state = 'running';
       } else {
         await agenda.ready;

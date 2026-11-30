@@ -5,6 +5,7 @@ import { pages } from '../app/pages.js';
 const EXTRA = {
   '/dev/ui': ['Dev', 'Design system'],
   '/account/sessions': ['Account', 'My sessions'],
+  '/notifications': ['Notifications'],
   '/admin/users': ['Admin and Audit', 'Users'],
   '/admin/plants': ['Admin and Audit', 'Plants'],
   '/admin/audit': ['Admin and Audit', 'Audit log'],

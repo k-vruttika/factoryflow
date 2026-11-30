@@ -14,3 +14,4 @@ export { BottleneckShift, toShiftDto } from './BottleneckShift.js';
 export { Batch, ProductionOrder, Schedule, toBatchDto, toOrderDto } from './Planning.js';
 export { InventoryItem, StockMovement, toItemDto, toMovementDto } from './Inventory.js';
 export { QcInspection, toInspectionDto } from './QcInspection.js';
+export { Notification, WorkOrder, toNotificationDto, toWorkOrderDto } from './WorkOrder.js';

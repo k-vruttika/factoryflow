@@ -5,6 +5,7 @@ import { useToast } from '../components/ui';
 import { selectAccessToken, selectCurrentUser } from '../store/authSlice.js';
 import { baseApi } from '../store/api.js';
 import { simulationApi } from '../store/simulationApi.js';
+import { maintenanceApi } from '../store/maintenanceApi.js';
 import { connectRealtime, disconnectRealtime, retryRealtime } from './client.js';
 
 /**
@@ -21,7 +22,6 @@ export default function RealtimeBridge() {
   const { toast } = useToast();
   const toastRef = useRef(toast);
   toastRef.current = toast;
-  const lowSeen = useRef(new Map());
 
   useEffect(() => {
     if (!signedIn) return undefined;
@@ -54,30 +54,32 @@ export default function RealtimeBridge() {
       if (by?.id === selectCurrentUser(store.getState())?.id) return; // our own change is cached
       dispatch(baseApi.util.invalidateTags([{ type: 'Schedule', id: lineId }, 'Orders']));
     };
-    // An item fell to its reorder level: refresh inventory and say so (once a minute per item).
-    const onLowStock = ({ item }) => {
-      dispatch(baseApi.util.invalidateTags(['Inventory']));
-      const now = Date.now();
-      if (now - (lowSeen.current.get(item.id) ?? 0) < 60_000) return;
-      lowSeen.current.set(item.id, now);
-      toastRef.current({
-        title: `Low stock: ${item.name}`,
-        description: `${item.available.toLocaleString()} ${item.unit} available, reorder level ${item.reorderLevel.toLocaleString()}.`,
-        tone: 'alert',
-      });
-    };
+    // Stock and QC changes refresh their data for everyone; who is alerted about them is decided
+    // on the server by the notification rules (module 17) and arrives as notification:new.
+    const onLowStock = () => dispatch(baseApi.util.invalidateTags(['Inventory']));
 
     // QC: a new inspection refreshes QC data; a batch put on hold is an alert for everyone.
     const onInspection = () => dispatch(baseApi.util.invalidateTags(['Qc']));
-    const onRejectRate = ({ batchCode, rate, limit, hold }) => {
-      dispatch(baseApi.util.invalidateTags(['Qc', 'Schedule']));
-      if (!hold) return;
+    const onRejectRate = () => dispatch(baseApi.util.invalidateTags(['Qc', 'Schedule']));
+    // Maintenance: the board, machine status and the preventive plan follow live.
+    const onWorkOrder = () =>
+      dispatch(baseApi.util.invalidateTags(['WorkOrders', 'Technicians', 'Preventive']));
+    const onMachine = () => dispatch(baseApi.util.invalidateTags(['Machines']));
+    // A notification for me: the bell count updates at once; warnings and critical alerts toast.
+    const onNotification = ({ notification, unread }) => {
+      dispatch(maintenanceApi.util.upsertQueryData('getUnreadCount', undefined, unread));
+      dispatch(baseApi.util.invalidateTags(['Notifications']));
+      if (notification.severity === 'info') return;
       toastRef.current({
-        title: `QC hold on ${batchCode}`,
-        description: `Reject rate ${(rate * 100).toFixed(1)}% is above the ${(limit * 100).toFixed(0)}% limit.`,
-        tone: 'alert',
+        title: notification.title,
+        description: notification.body,
+        tone: notification.severity === 'critical' ? 'alert' : 'neutral',
       });
     };
+    socket.on(E.WORKORDER_UPDATED, onWorkOrder);
+    socket.on(E.WORKORDER_ASSIGNED, onWorkOrder);
+    socket.on(E.MACHINE_STATUS, onMachine);
+    socket.on(E.NOTIFICATION_NEW, onNotification);
     socket.on(E.QC_INSPECTION, onInspection);
     socket.on(E.QC_REJECT_RATE, onRejectRate);
     socket.on(E.SIM_PROGRESS, onProgress);
@@ -86,6 +88,10 @@ export default function RealtimeBridge() {
     socket.on(E.SCHEDULE_UPDATED, onSchedule);
     socket.on(E.INVENTORY_LOW_STOCK, onLowStock);
     return () => {
+      socket.off(E.WORKORDER_UPDATED, onWorkOrder);
+      socket.off(E.WORKORDER_ASSIGNED, onWorkOrder);
+      socket.off(E.MACHINE_STATUS, onMachine);
+      socket.off(E.NOTIFICATION_NEW, onNotification);
       socket.off(E.QC_INSPECTION, onInspection);
       socket.off(E.QC_REJECT_RATE, onRejectRate);
       socket.off(E.SIM_PROGRESS, onProgress);

@@ -12,6 +12,7 @@ import {
 import { AppError, conflict, notFound } from '../errors.js';
 import { Batch, Product, QcInspection, toBatchDto, toInspectionDto } from '../models/index.js';
 import { publishToPlant } from '../realtime/bus.js';
+import { notifySoon } from './notify.js';
 
 const INC = {
   [QC_RESULTS.PASS]: 'qc.passed',
@@ -56,8 +57,17 @@ async function afterInspection(batch, inspection) {
     ...payload,
     inspection: toInspectionDto(inspection),
   });
-  // TODO(module 17, notifications): notify the QC inspector and plant manager in-app and by email.
-  if (held) publishToPlant(batch.plantId, SOCKET_EVENTS.QC_REJECT_RATE, { ...payload, hold: true });
+  if (held) {
+    publishToPlant(batch.plantId, SOCKET_EVENTS.QC_REJECT_RATE, { ...payload, hold: true });
+    // The QC inspectors and plant managers of the plant, in-app and by email (module 17).
+    notifySoon({
+      type: 'qc.hold',
+      plantId: batch.plantId,
+      title: `QC hold on ${batch.code}`,
+      body: `Reject rate ${(rate * 100).toFixed(1)}% is above the ${(QC_REJECT_LIMIT * 100).toFixed(0)}% limit.`,
+      link: `/trace/${batch._id}`,
+    });
+  }
   return { batch: fresh, rate };
 }
 
