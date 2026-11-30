@@ -15,6 +15,14 @@ import { PRODUCTS_MOUNT, createProductsRouter } from './routes/products.js';
 import { SCENARIOS_MOUNT, createScenariosRouter } from './routes/scenarios.js';
 import { SIMULATIONS_MOUNT, createSimulationsRouter } from './routes/simulations.js';
 import { ANALYSIS_MOUNT, createAnalysisRouter } from './routes/analysis.js';
+import { ORDERS_MOUNT, createOrdersRouter } from './routes/orders.js';
+import { SCHEDULES_MOUNT, createSchedulesRouter } from './routes/schedules.js';
+import {
+  INVENTORY_MOUNT,
+  STOCK_MOVEMENTS_MOUNT,
+  createInventoryRouter,
+  createStockMovementsRouter,
+} from './routes/inventory.js';
 import { createJobQueue } from './jobs/queue.js';
 import { createDocsRouter } from './routes/docs.js';
 import { buildOpenApiSpec } from './openapi.js';
@@ -68,6 +76,10 @@ export function createApp({
   app.use(`${API_PREFIX}${SCENARIOS_MOUNT}`, createScenariosRouter({ config }));
   app.use(`${API_PREFIX}${SIMULATIONS_MOUNT}`, createSimulationsRouter({ config, jobs }));
   app.use(`${API_PREFIX}${ANALYSIS_MOUNT}`, createAnalysisRouter({ config }));
+  app.use(`${API_PREFIX}${ORDERS_MOUNT}`, createOrdersRouter({ config }));
+  app.use(`${API_PREFIX}${SCHEDULES_MOUNT}`, createSchedulesRouter({ config, jobs }));
+  app.use(`${API_PREFIX}${INVENTORY_MOUNT}`, createInventoryRouter({ config }));
+  app.use(`${API_PREFIX}${STOCK_MOVEMENTS_MOUNT}`, createStockMovementsRouter({ config }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -25,6 +25,14 @@ function sourceOf(shift, config, machines) {
   });
   if (shift.cause === 'changeover' && ev?.type === 'changeover') {
     const batch = config?.batches?.[ev.toBatch];
+    // A batch from a line's production schedule links to the batch record itself.
+    if (batch && isObjectId(batch.batchId)) {
+      return {
+        model: 'Batch',
+        id: batch.batchId,
+        label: `Batch ${batch.name}`,
+      };
+    }
     if (batch) {
       return {
         model: 'Product',

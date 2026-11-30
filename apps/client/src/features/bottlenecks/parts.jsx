@@ -354,8 +354,15 @@ function sourceLink(source, lineId) {
   if (!source?.id || source.exists === false) return null;
   if (source.model === 'Machine') return `/line-designer/${source.record?.lineId ?? lineId}`;
   if (source.model === 'Product') return `/products/${source.id}`;
+  if (source.model === 'Batch') return `/orders-schedule?line=${source.record?.lineId ?? lineId}`;
   return null;
 }
+
+const SOURCE_LINK_TEXT = {
+  Machine: 'Open in Line Designer',
+  Product: 'Open product',
+  Batch: 'Open in the schedule',
+};
 
 function EvidenceList({ shift, stations }) {
   const ev = shift.evidence;
@@ -375,7 +382,7 @@ function EvidenceList({ shift, stations }) {
     rows.push(['Rejects sent back', `${ev.count} from ${name(ev.fromMachineId)}`]);
   }
   return (
-    <dl className="grid grid-cols-[8.5rem_1fr] gap-x-3 gap-y-1.5 text-sm">
+    <dl className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
       {rows.map(([k, v]) => (
         <div key={k} className="contents">
           <dt className="text-muted">{k}</dt>
@@ -415,7 +422,7 @@ export function ShiftDrawer({ shiftId, onClose, stations }) {
         />
       )}
       {shift && (
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
           <p className="text-sm leading-relaxed">{shift.summary}</p>
           <CauseChip cause={shift.cause} share={shift.causeShare} />
           <section aria-labelledby="split">
@@ -460,7 +467,7 @@ export function ShiftDrawer({ shiftId, onClose, stations }) {
                 )}
                 {link && (
                   <Link to={link} className="mt-2 inline-block text-sm underline">
-                    Open {shift.source.model === 'Machine' ? 'in Line Designer' : 'product'}
+                    {SOURCE_LINK_TEXT[shift.source.model]}
                   </Link>
                 )}
               </div>

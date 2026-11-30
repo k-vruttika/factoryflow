@@ -1,6 +1,19 @@
 import { z } from 'zod';
 import {
   acceptInviteSchema,
+  adjustmentSchema,
+  createItemSchema,
+  createOrderSchema,
+  itemListQuerySchema,
+  moveBatchSchema,
+  movementListQuerySchema,
+  orderListQuerySchema,
+  receiptSchema,
+  resequenceSchema,
+  scheduleOrderSchema,
+  simulateScheduleSchema,
+  updateItemSchema,
+  updateOrderSchema,
   latestAnalysisQuerySchema,
   runBottleneckSchema,
   shiftListQuerySchema,
@@ -134,6 +147,187 @@ const pathParam = (name, description) => ({
 const body = (zodSchema) => ({ required: true, ...json(schema(zodSchema, 'input')) });
 
 const bearer = [{ bearer: [] }];
+
+/** Compact operation builder for the planning and inventory routes. */
+function op(tag, summary, opts = {}) {
+  const {
+    description,
+    path = [],
+    query,
+    requestBody,
+    status = 200,
+    okText = 'OK',
+    errors = {},
+  } = opts;
+  return {
+    tags: [tag],
+    summary,
+    ...(description && { description }),
+    security: bearer,
+    parameters: [...path.map(([n, d]) => pathParam(n, d)), ...(query ? queryParams(query) : [])],
+    ...(requestBody && { requestBody: body(requestBody) }),
+    responses: {
+      [status]: ok(okText, { type: 'object' }),
+      ...Object.fromEntries(Object.entries(errors).map(([code, text]) => [code, err(text)])),
+      ...common,
+    },
+  };
+}
+
+function planningPaths() {
+  const id = [['id', 'Id']];
+  const lineId = [['lineId', 'Line id']];
+  const v409 = { 409: 'Stale version (details.current) or not allowed in this state' };
+  const manage = 'Needs manageOrders.';
+  const nf = { 404: 'Not found' };
+  return {
+    '/orders': {
+      get: op('Orders', 'List production orders', {
+        query: orderListQuerySchema,
+        description: 'Cursor pagination; q searches the code and product.',
+      }),
+      post: op('Orders', 'Create an order', {
+        requestBody: createOrderSchema,
+        status: 201,
+        description: manage + ' Code PO-YYYY-NNNN per plant. Audited.',
+        errors: { 400: 'Validation error or unknown product' },
+      }),
+    },
+    '/orders/{id}': {
+      get: op('Orders', 'One order with its batches', { path: id, errors: nf }),
+      patch: op('Orders', 'Edit a draft order', {
+        path: id,
+        requestBody: updateOrderSchema,
+        description: manage + ' Carries the version. Audited.',
+        errors: { ...nf, ...v409 },
+      }),
+      delete: op('Orders', 'Delete a draft order without reservations', {
+        path: id,
+        status: 204,
+        errors: { ...nf, ...v409 },
+      }),
+    },
+    '/orders/{id}/schedule': {
+      post: op('Orders', 'Schedule an order on a line', {
+        path: id,
+        requestBody: scheduleOrderSchema,
+        description: manage + ' Appends one batch to the line schedule.',
+        errors: { ...nf, ...v409 },
+      }),
+      delete: op('Orders', 'Take an order off its line (back to draft)', {
+        path: id,
+        description: 'Releases reserved packaging.',
+        errors: { ...nf, ...v409 },
+      }),
+    },
+    '/orders/{id}/reserve': {
+      post: op('Orders', 'Reserve all packaging of an order, or none', {
+        path: id,
+        description:
+          manage +
+          ' One multi-document transaction: a shortage of any item reserves nothing; the 409 lists details.shortages.',
+        errors: { ...nf, 409: 'Shortage, already reserved, or no packaging set up' },
+      }),
+    },
+    '/orders/{id}/release': {
+      post: op('Orders', 'Release reserved packaging', { path: id, errors: { ...nf, ...v409 } }),
+    },
+    '/orders/{id}/complete': {
+      post: op('Orders', 'Complete an order: consume its packaging', {
+        path: id,
+        errors: { ...nf, ...v409 },
+      }),
+    },
+    '/orders/{id}/cancel': {
+      post: op('Orders', 'Cancel an order (releases packaging, removes its batch)', {
+        path: id,
+        errors: { ...nf, ...v409 },
+      }),
+    },
+    '/schedules/{lineId}': {
+      get: op('Schedules', 'A line schedule with timed batches', {
+        path: lineId,
+        description:
+          'Times from the line throughput (latest run, else the slowest machine) and the longest machine changeovers.',
+        errors: nf,
+      }),
+    },
+    '/schedules/{lineId}/move': {
+      post: op('Schedules', 'Move a batch (drag to reschedule)', {
+        path: lineId,
+        requestBody: moveBatchSchema,
+        description: manage + ' Audited; emits schedule:updated.',
+        errors: { ...nf, ...v409 },
+      }),
+    },
+    '/schedules/{lineId}/resequence': {
+      post: op('Schedules', 'Re-sequence to cut changeover time', {
+        path: lineId,
+        requestBody: resequenceSchema,
+        description:
+          'Groups products and product types without making more orders late. Returns the schedule and the totals before.',
+        errors: { ...nf, ...v409 },
+      }),
+    },
+    '/schedules/{lineId}/simulate': {
+      post: op('Schedules', 'Simulate the schedule', {
+        path: lineId,
+        requestBody: simulateScheduleSchema,
+        status: 201,
+        description:
+          'Needs runSimulations. Updates the line Production schedule scenario with the batches and queues a run; changeover shifts link to their batch.',
+        errors: { ...nf, 409: 'Empty schedule' },
+      }),
+    },
+    '/inventory': {
+      get: op('Inventory', 'List packaging items', {
+        query: itemListQuerySchema,
+        description: 'low=true: available (stock minus reserved) at or below the reorder level.',
+      }),
+      post: op('Inventory', 'Add an item', {
+        requestBody: createItemSchema,
+        status: 201,
+        description: manage + ' Opening stock is a receipt in the ledger. Audited.',
+        errors: { 400: 'Validation error', 409: 'SKU taken' },
+      }),
+    },
+    '/inventory/reorder-list': {
+      get: op('Inventory', 'Items to reorder with suggested quantity and cost'),
+    },
+    '/inventory/{id}': {
+      get: op('Inventory', 'One item', { path: id, errors: nf }),
+      patch: op('Inventory', 'Edit an item (not its stock)', {
+        path: id,
+        requestBody: updateItemSchema,
+        errors: { ...nf, ...v409 },
+      }),
+      delete: op('Inventory', 'Delete an item without reservations', {
+        path: id,
+        status: 204,
+        errors: { ...nf, ...v409 },
+      }),
+    },
+    '/inventory/{id}/receipts': {
+      post: op('Inventory', 'Receive stock', {
+        path: id,
+        requestBody: receiptSchema,
+        status: 201,
+        errors: nf,
+      }),
+    },
+    '/inventory/{id}/adjustments': {
+      post: op('Inventory', 'Adjust stock (count, damage)', {
+        path: id,
+        requestBody: adjustmentSchema,
+        status: 201,
+        errors: { ...nf, 409: 'Below what is reserved' },
+      }),
+    },
+    '/stock-movements': {
+      get: op('Inventory', 'The stock ledger (append-only)', { query: movementListQuerySchema }),
+    },
+  };
+}
 const obj = (key, name) => ({ type: 'object', properties: { [key]: ref(name) } });
 const lineVersion = {
   type: 'object',
@@ -944,6 +1138,9 @@ const paths = {
     },
   },
 
+  // ---- orders and schedules (module 10), inventory (module 11) ----
+  ...planningPaths(),
+
   // ---- analysis (module 06) ----
   '/analysis/shifts': {
     get: {
@@ -1059,6 +1256,9 @@ export function buildOpenApiSpec({ version }) {
       { name: 'Scenarios' },
       { name: 'Simulations' },
       { name: 'Analysis' },
+      { name: 'Orders' },
+      { name: 'Schedules' },
+      { name: 'Inventory' },
       { name: 'Platform' },
     ],
     paths,

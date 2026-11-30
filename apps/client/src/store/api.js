@@ -17,6 +17,9 @@ export const baseApi = createApi({
     'Scenarios',
     'Simulations',
     'Analysis',
+    'Orders',
+    'Schedule',
+    'Inventory',
   ],
   endpoints: (build) => ({
     // 503 means the API is up but degraded; its body still describes the problem.

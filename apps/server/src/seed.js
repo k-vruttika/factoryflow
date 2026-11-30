@@ -7,11 +7,15 @@ import {
   passwordSchema,
 } from '@factoryflow/shared';
 import {
+  InventoryItem,
   Line,
   Machine,
   PRODUCT_MODELS,
   Plant,
+  Product,
+  ProductionOrder,
   Scenario,
+  StockMovement,
   User,
   toLineDto,
   toMachineDto,
@@ -159,6 +163,160 @@ async function seedProducts(plant) {
   return out;
 }
 
+/**
+ * Packaging for the three products (module 11): what each finished unit uses. Upserted by SKU;
+ * opening stock is written to the ledger only when the item is new. Detergent pouches start
+ * low, so the reorder list has something on it.
+ */
+export const SEED_INVENTORY = [
+  {
+    sku: 'PET-500',
+    name: 'PET bottle 500 ml',
+    category: 'bottle',
+    stock: 60000,
+    reorderLevel: 15000,
+    reorderQty: 40000,
+    unitCostPaise: 350,
+    supplier: 'Polypack Industries',
+    uses: [['MJ-500', 1]],
+  },
+  {
+    sku: 'CAP-28',
+    name: 'Cap 28 mm',
+    category: 'cap',
+    stock: 70000,
+    reorderLevel: 15000,
+    reorderQty: 50000,
+    unitCostPaise: 40,
+    supplier: 'Polypack Industries',
+    uses: [['MJ-500', 1]],
+  },
+  {
+    sku: 'LBL-MJ',
+    name: 'Label, Mango Juice',
+    category: 'label',
+    stock: 45000,
+    reorderLevel: 10000,
+    reorderQty: 30000,
+    unitCostPaise: 25,
+    supplier: 'PrintWorks',
+    uses: [['MJ-500', 1]],
+  },
+  {
+    sku: 'BOX-24',
+    name: 'Carton, 24 bottles',
+    category: 'box',
+    stock: 2500,
+    reorderLevel: 600,
+    reorderQty: 2000,
+    unitCostPaise: 1800,
+    supplier: 'Corrugated Co',
+    uses: [['MJ-500', 1 / 24]],
+  },
+  {
+    sku: 'WRP-BB',
+    name: 'Biscuit wrapper',
+    category: 'film',
+    stock: 30000,
+    reorderLevel: 8000,
+    reorderQty: 25000,
+    unitCostPaise: 60,
+    supplier: 'FlexiFilm',
+    uses: [['BB-12', 1]],
+  },
+  {
+    sku: 'BOX-BB',
+    name: 'Box, 12-pack biscuits',
+    category: 'box',
+    stock: 25000,
+    reorderLevel: 6000,
+    reorderQty: 20000,
+    unitCostPaise: 900,
+    supplier: 'Corrugated Co',
+    uses: [['BB-12', 1]],
+  },
+  {
+    sku: 'PCH-1KG',
+    name: 'Pouch 1 kg',
+    category: 'pouch',
+    stock: 4000,
+    reorderLevel: 5000,
+    reorderQty: 20000,
+    unitCostPaise: 450,
+    supplier: 'FlexiFilm',
+    uses: [['DP-1000', 1]],
+  },
+];
+
+async function seedInventory(plant, byUser) {
+  const products = await Product.find({ plantId: plant._id }, { sku: 1 }).lean();
+  const idOf = new Map(products.map((x) => [x.sku, x._id]));
+  let created = 0;
+  for (const { uses, stock, ...fields } of SEED_INVENTORY) {
+    const usage = uses
+      .filter(([sku]) => idOf.has(sku))
+      .map(([sku, perUnit]) => ({ productId: idOf.get(sku), perUnit }));
+    const before = await InventoryItem.findOne(
+      { plantId: plant._id, sku: fields.sku },
+      { _id: 1 },
+    ).lean();
+    const item = await InventoryItem.findOneAndUpdate(
+      { plantId: plant._id, sku: fields.sku },
+      { $set: { ...fields, usage, plantId: plant._id }, $setOnInsert: { stock, reserved: 0 } },
+      { upsert: true, returnDocument: 'after', runValidators: true },
+    );
+    if (!before) {
+      created += 1;
+      await StockMovement.create({
+        plantId: plant._id,
+        itemId: item._id,
+        type: 'receipt',
+        quantity: stock,
+        stockAfter: stock,
+        reservedAfter: 0,
+        note: 'Opening stock (seed)',
+        by: byUser,
+      });
+    }
+  }
+  return { items: SEED_INVENTORY.length, created };
+}
+
+/** A few draft orders (module 10), only when the plant has none yet. */
+async function seedOrders(plant, byUser) {
+  if (await ProductionOrder.exists({ plantId: plant._id })) return 0;
+  const products = await Product.find({ plantId: plant._id }).lean();
+  const bySku = new Map(products.map((x) => [x.sku, x]));
+  const year = new Date().getUTCFullYear();
+  const day = 86_400_000;
+  const plan = [
+    ['MJ-500', 6000, 2, 'high'],
+    ['BB-12', 4000, 3, 'normal'],
+    ['MJ-500', 5000, 4, 'normal'],
+    ['DP-1000', 3000, 5, 'normal'],
+    ['BB-12', 3500, 6, 'low'],
+  ];
+  let n = 0;
+  for (const [sku, quantity, inDays, priority] of plan) {
+    const product = bySku.get(sku);
+    if (!product) continue;
+    n += 1;
+    await ProductionOrder.create({
+      plantId: plant._id,
+      code: `PO-${year}-${String(n).padStart(4, '0')}`,
+      productId: product._id,
+      productName: product.name,
+      productSku: product.sku,
+      productType: product.type,
+      quantity,
+      dueDate: new Date(Date.now() + inDays * day),
+      priority,
+      createdBy: byUser,
+    });
+  }
+  return n;
+}
+
 /** Create the baseline scenario of Line A once, from the line as it is now. */
 async function seedScenario(plant, line, editorId) {
   const existing = await Scenario.findOne({
@@ -237,6 +395,8 @@ export async function seedDatabase(config, { password = DEFAULT_SEED_PASSWORD } 
   const line = await seedLine(plant, manager?._id ?? null);
   const products = await seedProducts(plant);
   const scenario = await seedScenario(plant, line, manager?._id ?? null);
+  const inventory = await seedInventory(plant, manager?._id ?? null);
+  const orders = await seedOrders(plant, manager?._id ?? null);
   return {
     plant: { id: String(plant._id), name: plant.name, code: plant.code },
     users,
@@ -244,5 +404,7 @@ export async function seedDatabase(config, { password = DEFAULT_SEED_PASSWORD } 
     line: { id: String(line._id), name: line.name, machines: SEED_LINE.machines.length },
     products,
     scenario: { id: String(scenario._id), name: scenario.name },
+    inventory,
+    orders,
   };
 }

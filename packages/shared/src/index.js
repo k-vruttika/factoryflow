@@ -10,6 +10,8 @@ export * from './lines.js';
 export * from './products.js';
 export * from './simulations.js';
 export * from './analysis.js';
+export * from './planning.js';
+export * from './inventory.js';
 
 /** Machine-readable error codes used in the API error shape. */
 export const ERROR_CODES = Object.freeze({

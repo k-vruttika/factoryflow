@@ -11,6 +11,8 @@ const BUILT = [
   'bottleneck-intelligence',
   'command-center',
   'factory-3d',
+  'inventory',
+  'orders-schedule',
   'line-designer',
   'products',
   'simulation-runs',

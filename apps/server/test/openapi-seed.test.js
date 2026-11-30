@@ -9,10 +9,29 @@ import { createMachinesRouter, MACHINES_MOUNT } from '../src/routes/machines.js'
 import { createProductsRouter, PRODUCTS_MOUNT } from '../src/routes/products.js';
 import { createScenariosRouter, SCENARIOS_MOUNT } from '../src/routes/scenarios.js';
 import { createSimulationsRouter, SIMULATIONS_MOUNT } from '../src/routes/simulations.js';
+import { ANALYSIS_MOUNT, createAnalysisRouter } from '../src/routes/analysis.js';
+import { ORDERS_MOUNT, createOrdersRouter } from '../src/routes/orders.js';
+import { SCHEDULES_MOUNT, createSchedulesRouter } from '../src/routes/schedules.js';
+import {
+  INVENTORY_MOUNT,
+  STOCK_MOVEMENTS_MOUNT,
+  createInventoryRouter,
+  createStockMovementsRouter,
+} from '../src/routes/inventory.js';
 import { healthRouter } from '../src/routes/health.js';
 import { createRateLimiters } from '../src/middleware/rate-limit.js';
-import { Line, Machine, Plant, Product, Scenario, User } from '../src/models/index.js';
-import { DEFAULT_SEED_PASSWORD, seedDatabase } from '../src/seed.js';
+import {
+  InventoryItem,
+  Line,
+  Machine,
+  Plant,
+  Product,
+  ProductionOrder,
+  Scenario,
+  StockMovement,
+  User,
+} from '../src/models/index.js';
+import { DEFAULT_SEED_PASSWORD, SEED_PLANT, seedDatabase } from '../src/seed.js';
 import {
   buildTestContext,
   captureMailer,
@@ -48,6 +67,11 @@ describe('OpenAPI', () => {
       ...routesOf(createProductsRouter(deps), PRODUCTS_MOUNT),
       ...routesOf(createScenariosRouter(deps), SCENARIOS_MOUNT),
       ...routesOf(createSimulationsRouter(deps), SIMULATIONS_MOUNT),
+      ...routesOf(createAnalysisRouter(deps), ANALYSIS_MOUNT),
+      ...routesOf(createOrdersRouter(deps), ORDERS_MOUNT),
+      ...routesOf(createSchedulesRouter(deps), SCHEDULES_MOUNT),
+      ...routesOf(createInventoryRouter(deps), INVENTORY_MOUNT),
+      ...routesOf(createStockMovementsRouter(deps), STOCK_MOVEMENTS_MOUNT),
     ];
     const res = await request(app).get('/api/v1/openapi.json');
     expect(res.status).toBe(200);
@@ -112,6 +136,22 @@ describe('seed', () => {
     await seedDatabase(config);
     expect((await Line.findById(line.id).lean()).description).toBe('edited');
     expect(await Product.countDocuments()).toBe(3);
+  });
+
+  test('adds packaging with opening stock and a few draft orders, once', async () => {
+    await seedDatabase(config);
+    const again = await seedDatabase(config);
+    const plant = await Plant.findOne({ code: SEED_PLANT.code }).lean();
+    expect(again.inventory).toEqual({ items: 7, created: 0 });
+    expect(await InventoryItem.countDocuments({ plantId: plant._id })).toBe(7);
+    expect(await StockMovement.countDocuments({ plantId: plant._id, type: 'receipt' })).toBe(7);
+    const bottle = await InventoryItem.findOne({ plantId: plant._id, sku: 'PET-500' }).lean();
+    expect(bottle.usage).toHaveLength(1);
+    expect(bottle.stock).toBe(60000);
+    const orders = await ProductionOrder.find({ plantId: plant._id }).sort({ code: 1 }).lean();
+    expect(orders).toHaveLength(5);
+    expect(orders.every((o) => o.status === 'draft')).toBe(true);
+    expect(again.orders).toBe(0);
   });
 
   test('creates the Line A baseline scenario once, from the line', async () => {

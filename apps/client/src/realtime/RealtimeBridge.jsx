@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useDispatch, useSelector, useStore } from 'react-redux';
 import { SOCKET_EVENTS as E, ACTIVE_RUN_STATUSES } from '@factoryflow/shared';
-import { selectAccessToken } from '../store/authSlice.js';
+import { useToast } from '../components/ui';
+import { selectAccessToken, selectCurrentUser } from '../store/authSlice.js';
 import { baseApi } from '../store/api.js';
 import { simulationApi } from '../store/simulationApi.js';
 import { connectRealtime, disconnectRealtime, retryRealtime } from './client.js';
@@ -17,6 +18,10 @@ export default function RealtimeBridge() {
   const dispatch = useDispatch();
   const signedIn = Boolean(token);
   const lastToken = useRef(token);
+  const { toast } = useToast();
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+  const lowSeen = useRef(new Map());
 
   useEffect(() => {
     if (!signedIn) return undefined;
@@ -44,14 +49,35 @@ export default function RealtimeBridge() {
       dispatch(baseApi.util.invalidateTags(tags));
     };
     const onDetected = () => dispatch(baseApi.util.invalidateTags(['Analysis']));
+    // Someone changed a line schedule (or an order on it): refetch that schedule and orders.
+    const onSchedule = ({ lineId, by }) => {
+      if (by?.id === selectCurrentUser(store.getState())?.id) return; // our own change is cached
+      dispatch(baseApi.util.invalidateTags([{ type: 'Schedule', id: lineId }, 'Orders']));
+    };
+    // An item fell to its reorder level: refresh inventory and say so (once a minute per item).
+    const onLowStock = ({ item }) => {
+      dispatch(baseApi.util.invalidateTags(['Inventory']));
+      const now = Date.now();
+      if (now - (lowSeen.current.get(item.id) ?? 0) < 60_000) return;
+      lowSeen.current.set(item.id, now);
+      toastRef.current({
+        title: `Low stock: ${item.name}`,
+        description: `${item.available.toLocaleString()} ${item.unit} available, reorder level ${item.reorderLevel.toLocaleString()}.`,
+        tone: 'alert',
+      });
+    };
 
     socket.on(E.SIM_PROGRESS, onProgress);
     socket.on(E.SIM_STATUS, onStatus);
     socket.on(E.BOTTLENECK_DETECTED, onDetected);
+    socket.on(E.SCHEDULE_UPDATED, onSchedule);
+    socket.on(E.INVENTORY_LOW_STOCK, onLowStock);
     return () => {
       socket.off(E.SIM_PROGRESS, onProgress);
       socket.off(E.SIM_STATUS, onStatus);
       socket.off(E.BOTTLENECK_DETECTED, onDetected);
+      socket.off(E.SCHEDULE_UPDATED, onSchedule);
+      socket.off(E.INVENTORY_LOW_STOCK, onLowStock);
     };
   }, [signedIn, store, dispatch]);
 

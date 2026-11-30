@@ -694,3 +694,117 @@ See README.md. In short: `npm install`, create `apps/server/.env` from `.env.exa
   number).
 - Role home screens other than the Command Center (operator, QC, maintenance) are not built yet.
 - `npm run e2e` has still not been run on this computer (no Docker or `apps/server/.env`).
+
+## Phase 8 — Production Orders and Scheduling (10), Packaging Inventory (11)
+
+**Built**
+
+- Shared: `planning.js` (order statuses and schemas; `lineChangeover`, `changeoverBetween`,
+  `planTimeline` (batches back to back at the line rate with changeovers, late flags, totals),
+  `moveItem`, `sequenceForChangeovers` (same product together, same product type next, groups by
+  earliest due date; whichever of that and due-date order has fewer late batches, then less
+  changeover)); `inventory.js` (categories, units, movement types, item, receipt and
+  adjustment schemas, `requirementsFor` (packaging per order, rounded up), `availableOf`,
+  `isLowStock`, `suggestedReorder`). The scenario batch schema takes `batchId` and `orderCode`.
+  New socket events `inventory:lowStock` and `schedule:updated`; `Batch` joins the shift
+  source models.
+- Server:
+  - Collections: `productionOrders` (code PO-YYYY-NNNN per plant, text index on code, product
+    snapshot, due date, priority, status, line, reservation with its lines, version),
+    `batches` (one per scheduled order: line, sequence, start, end, changeover), `schedules`
+    (per line: start and version), `inventoryItems` (stock, reserved, reorder level and
+    quantity, unit cost in paise, supplier, and `usage`: which products use it and how much per
+    finished unit), `stockMovements` (append-only ledger with balances after; updates refused).
+  - Reserving an order's packaging is one multi-document transaction (SYNOPSIS 8.2): each item
+    is reserved with a guarded update (stock and reserved stay ≥ 0, reserved ≤ stock) and a
+    ledger row; any shortage aborts everything and the 409 lists every short item. Two orders
+    racing for the last stock: exactly one wins (tested). Release, complete (consumes stock and
+    reservation together, marks the batch done) and cancel (releases, removes the batch) are
+    transactions too. Receipts and adjustments cannot take stock below what is reserved.
+  - Schedules: an order is scheduled onto a line as a batch at the end; times come from the
+    line rate (latest steady-state run of the line, else the slowest machine; simulated
+    schedules are not used, as their throughput includes changeovers and idle time) and the
+    longest machine changeovers (same product: none; same type; other type). Moves and
+    re-sequencing carry the schedule version (409 with the current schedule), are audited and
+    publish `schedule:updated`.
+  - Simulating a schedule writes the batches (in order, with their ids) into the line's
+    "Production schedule" scenario and queues a run; a changeover shift's source is then the
+    Batch record (populated, with order code, product, quantity and line).
+  - Routes (plant-scoped, Zod-validated, in OpenAPI; read: viewDashboards; change:
+    manageOrders; simulate: runSimulations): `/orders` CRUD with `/schedule` (POST, DELETE),
+    `/reserve`, `/release`, `/complete`, `/cancel`; `/schedules/:lineId` with `/move`,
+    `/resequence`, `/simulate`; `/inventory` CRUD with `/reorder-list`, `/:id/receipts`,
+    `/:id/adjustments`; `/stock-movements`. Order and item create, edit and delete and schedule
+    changes are audited. The route-documentation test now also covers analysis, orders,
+    schedules, inventory and stock movements.
+  - Seed: seven packaging items with opening stock in the ledger (bottles, caps, labels and
+    cartons for the juice, wrappers and boxes for the biscuits, pouches for the detergent,
+    which start below their reorder level) and five draft orders (only if the plant has none).
+- Client:
+  - Orders and Schedule (`/orders-schedule`): Schedule tab with line picker, tiles (batches,
+    changeover time, finish, late batches, line rate and where it comes from), "Cut changeovers"
+    and "Simulate schedule" (opens the run), and the Gantt board: rows in run order with a drag
+    handle (mouse, or space and arrow keys), bars on a time axis, hatched changeover gaps, Late
+    and Packaging badges. Moving is optimistic (the same shared maths re-times the board at
+    once) and rolls back on error; a 409 shows the other planner's version. Orders tab: search,
+    status filter, new and edit dialogs (React Hook Form + Zod), and per-status actions
+    (schedule on a line, reserve packaging, release, complete, unschedule, cancel, delete); a
+    reservation shortage opens a dialog listing what is short.
+  - Inventory (`/inventory`): Stock tab with fill bars (available, reserved hatched, reorder
+    level tick; low items in the alert colour with a Reorder badge), search, category and
+    "only items to reorder" filters, add or edit items with the products that use them, receive
+    and adjust dialogs; Reorder list tab with suggested quantities and the total cost in rupees;
+    Ledger tab.
+  - Live: `schedule:updated` from someone else refreshes that schedule and the orders;
+    `inventory:lowStock` refreshes inventory and shows an alert toast (once a minute per item).
+  - Bottleneck Intelligence: a Batch source links to its line's schedule; long text in the
+    shift panel wraps.
+- Tests: shared 38, server 167 (orders, codes, versions, roles and scoping; ledger, append-only,
+  reorder list and low-stock events; all-or-nothing reservation and the race; schedule timing,
+  moves, 409s, re-sequencing, complete and cancel; schedule simulation linking shifts to
+  batches; the line rate ignoring simulated schedules; seed), client 135 (client schedule maths,
+  Gantt board and totals, cut changeovers, optimistic move and rollback to theirs, new order,
+  shortage dialog, roles, stock bars, receive, reorder list, ledger, low-stock toast, error
+  state). E2E unchanged.
+- Browser checks (throwaway Playwright script, 1440 px, seeded data on a temporary local
+  database, a screenshot per step, deleted afterwards). All pass:
+  1. The five seeded orders are listed; a new 5,000-unit detergent order is created.
+  2. Four orders scheduled on Line A appear on the Gantt board (changeover 1 h 30 min).
+  3. Dragging the last batch to the top with the mouse moves it, and the order is kept after a
+     reload.
+  4. Cut changeovers re-sequences (already the shortest after the drag: 1 h).
+  5. A keyboard move (space, arrow down, space) shows up live on an admin's open board.
+  6. Reserving packaging for a juice order succeeds; the 5,000 detergent order shows "Pouch 1
+     kg: need 5,000, 4,000 available" and nothing is reserved.
+  7. Completing the juice order writes four consumption rows to the ledger.
+  8. Stock bars for all seven items; the reorder list shows the pouches (20,000 for ₹90,000.00);
+     receiving 20,000 pouches clears it.
+  9. Reserving a 35,000-bottle order takes the labels below their reorder level: "Low stock:
+     Label, Mango Juice" appears.
+  10. Simulating the schedule: a changeover shift reads "Changeover PO-2026-0003/1 Mango Juice
+      → PO-2026-0002/1 Butter Biscuits (30 min)" and its source is the batch.
+  11. Schedule and inventory in the light theme.
+
+  The review found and fixed: the line rate fell to the simulated schedule's diluted
+  throughput (2,400 → 1,192 units/h), stretching every next plan; long text overflowed the
+  shift panel; the batch label repeated the order code; batch sources had no link. Two checks
+  first failed because the scenario was wrong, not the app: 40,000 bottles needed more labels
+  than exist, so the reservation was (correctly) refused as a whole.
+
+**How to run**
+
+1. `npm install` (adds `@dnd-kit/sortable` and `@dnd-kit/utilities`).
+2. `npm run seed` adds the packaging items and five draft orders (safe to re-run).
+3. `npm run dev`, sign in as `manager@factoryflow.local` and open Orders and Schedule and
+   Inventory. Schedule orders, drag batches, cut changeovers, reserve and complete; then
+   simulate the schedule and open Bottleneck Intelligence.
+4. `npm run check`; `docker compose up -d mongo`, then `npm run e2e`.
+
+**Known gaps**
+
+- One batch per order; splitting an order into several batches is not supported.
+- Schedules start at the next full hour after the first order is scheduled and have no shift
+  calendar (they run around the clock).
+- Packaging is consumed when an order is completed, not per simulated run.
+- Purchase orders are not created from the reorder list (it is a list to act on).
+- `npm run e2e` has still not been run on this computer (Docker is not installed yet).

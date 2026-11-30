@@ -93,6 +93,9 @@ export const batchSchema = z
     name: z.string().trim().min(1, 'Name is required').max(80),
     productType: z.enum(PRODUCT_TYPE_VALUES, { error: 'Pick a product type' }),
     quantity: int().min(1, 'At least 1').max(10_000_000),
+    /** Set when the batch comes from a line's production schedule (module 10). */
+    batchId: objectIdSchema.nullable().optional(),
+    orderCode: z.string().max(40).nullable().optional(),
   })
   .strict();
 

@@ -17,11 +17,11 @@ export const CAUSE_LABELS = Object.freeze({
 });
 
 /**
- * What a shift record's source points at (polymorphic sourceRef). Machine and Product exist
- * now; batches (module 10), QC inspections (module 15) and work orders (module 16) are added by
- * their modules, which will link shifts to them.
+ * What a shift record's source points at (polymorphic sourceRef): the Machine, the Product of
+ * the batch changed over to, or the Batch itself when the run simulated a line's schedule
+ * (module 10). QC inspections (module 15) and work orders (module 16) join when they exist.
  */
-export const SOURCE_MODELS = Object.freeze(['Machine', 'Product']);
+export const SOURCE_MODELS = Object.freeze(['Machine', 'Product', 'Batch']);
 
 export const SHIFT_SORT_FIELDS = Object.freeze(['createdAt', 'sec', 'durationSec']);
 
@@ -59,6 +59,8 @@ export const SOCKET_EVENTS = Object.freeze({
   LAYOUT_SAVED: 'layout:saved',
   PRESENCE_JOIN: 'presence:join',
   PRESENCE_LEAVE: 'presence:leave',
+  INVENTORY_LOW_STOCK: 'inventory:lowStock',
+  SCHEDULE_UPDATED: 'schedule:updated',
   // client → server (with an acknowledgement callback)
   LINE_WATCH: 'line:watch',
   LINE_UNWATCH: 'line:unwatch',

@@ -70,7 +70,16 @@ function sourceDto(source) {
       record:
         source.model === 'Machine'
           ? { code: doc.code, name: doc.name, type: doc.type, lineId: String(doc.lineId) }
-          : { name: doc.name, type: doc.type, sku: doc.sku ?? null },
+          : source.model === 'Batch'
+            ? {
+                code: doc.code,
+                productName: doc.productName,
+                quantity: doc.quantity,
+                orderId: String(doc.orderId),
+                lineId: String(doc.lineId),
+                status: doc.status,
+              }
+            : { name: doc.name, type: doc.type, sku: doc.sku ?? null },
     }),
     exists: doc ? true : source.id ? null : false,
   };

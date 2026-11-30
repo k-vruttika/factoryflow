@@ -11,3 +11,5 @@ export { Scenario, SCENARIO_HISTORY_LIMIT, toScenarioDto } from './Scenario.js';
 export { SimulationRun, jobKeyOf, toRunDto } from './SimulationRun.js';
 export { RunEvent, toRunEventDto } from './RunEvent.js';
 export { BottleneckShift, toShiftDto } from './BottleneckShift.js';
+export { Batch, ProductionOrder, Schedule, toBatchDto, toOrderDto } from './Planning.js';
+export { InventoryItem, StockMovement, toItemDto, toMovementDto } from './Inventory.js';
