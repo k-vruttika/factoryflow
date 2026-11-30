@@ -26,6 +26,17 @@ import {
   createWorkOrdersRouter,
 } from './routes/maintenance.js';
 import { configureNotifier } from './services/notify.js';
+import { configureReports } from './services/reports.js';
+import {
+  ANALYTICS_MOUNT,
+  AUDIT_MOUNT,
+  PRODUCTION_LOGS_MOUNT,
+  REPORTS_MOUNT,
+  createAnalyticsRouter,
+  createAuditRouter,
+  createProductionLogsRouter,
+  createReportsRouter,
+} from './routes/analytics.js';
 import { SCHEDULES_MOUNT, createSchedulesRouter } from './routes/schedules.js';
 import {
   INVENTORY_MOUNT,
@@ -54,6 +65,7 @@ export function createApp({
 }) {
   // Alerts (module 17) email through this app's mailer and link to APP_URL.
   configureNotifier({ mailer, config, logger });
+  configureReports({ mailer, config, logger });
   const app = express();
   app.disable('x-powered-by');
   if (config.TRUST_PROXY > 0) app.set('trust proxy', config.TRUST_PROXY);
@@ -97,6 +109,10 @@ export function createApp({
   app.use(`${API_PREFIX}${WORK_ORDERS_MOUNT}`, createWorkOrdersRouter({ config }));
   app.use(`${API_PREFIX}${MAINTENANCE_MOUNT}`, createMaintenanceRouter({ config }));
   app.use(`${API_PREFIX}${NOTIFICATIONS_MOUNT}`, createNotificationsRouter({ config }));
+  app.use(`${API_PREFIX}${PRODUCTION_LOGS_MOUNT}`, createProductionLogsRouter({ config }));
+  app.use(`${API_PREFIX}${ANALYTICS_MOUNT}`, createAnalyticsRouter({ config }));
+  app.use(`${API_PREFIX}${REPORTS_MOUNT}`, createReportsRouter({ config }));
+  app.use(`${API_PREFIX}${AUDIT_MOUNT}`, createAuditRouter({ config }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

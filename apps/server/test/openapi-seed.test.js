@@ -27,6 +27,16 @@ import {
   createNotificationsRouter,
   createWorkOrdersRouter,
 } from '../src/routes/maintenance.js';
+import {
+  ANALYTICS_MOUNT,
+  AUDIT_MOUNT,
+  PRODUCTION_LOGS_MOUNT,
+  REPORTS_MOUNT,
+  createAnalyticsRouter,
+  createAuditRouter,
+  createProductionLogsRouter,
+  createReportsRouter,
+} from '../src/routes/analytics.js';
 import { healthRouter } from '../src/routes/health.js';
 import { createRateLimiters } from '../src/middleware/rate-limit.js';
 import {
@@ -35,6 +45,7 @@ import {
   Machine,
   Plant,
   Product,
+  ProductionLog,
   ProductionOrder,
   Scenario,
   StockMovement,
@@ -86,6 +97,10 @@ describe('OpenAPI', () => {
       ...routesOf(createWorkOrdersRouter(deps), WORK_ORDERS_MOUNT),
       ...routesOf(createMaintenanceRouter(deps), MAINTENANCE_MOUNT),
       ...routesOf(createNotificationsRouter(deps), NOTIFICATIONS_MOUNT),
+      ...routesOf(createProductionLogsRouter(deps), PRODUCTION_LOGS_MOUNT),
+      ...routesOf(createAnalyticsRouter(deps), ANALYTICS_MOUNT),
+      ...routesOf(createReportsRouter(deps), REPORTS_MOUNT),
+      ...routesOf(createAuditRouter(deps), AUDIT_MOUNT),
     ];
     const res = await request(app).get('/api/v1/openapi.json');
     expect(res.status).toBe(200);
@@ -188,6 +203,28 @@ describe('seed', () => {
       name: 'Mango Juice 500 ml',
       productType: 'liquid',
     });
+  });
+
+  test('adds a month of shift production logs once, with realistic OEE', async () => {
+    await seedDatabase(config);
+    const again = await seedDatabase(config);
+    expect(again.productionLogs).toBe(0);
+    const logs = await ProductionLog.find({}).lean();
+    // 30 days × 3 shifts (the newest night shift may not have ended when tests run near 06:00).
+    expect(logs.length).toBeGreaterThanOrEqual(89);
+    expect(logs.length).toBeLessThanOrEqual(90);
+    expect(new Set(logs.map((l) => `${l.day} ${l.shift}`)).size).toBe(logs.length);
+    for (const l of logs) {
+      expect(l.oee).toBeGreaterThan(0.5);
+      expect(l.oee).toBeLessThan(1);
+      expect(l.goodCount).toBeLessThanOrEqual(l.totalCount);
+      expect(l.rejects.reduce((a, r) => a + r.count, 0)).toBe(l.totalCount - l.goodCount);
+    }
+    const reasons = new Set(logs.flatMap((l) => l.downtime.map((d) => d.reason)));
+    expect([...reasons].sort()).toEqual(
+      expect.arrayContaining(['breakdown', 'changeover', 'minorStop']),
+    );
+    expect(logs.some((l) => l.notes === 'Filler down 95 min, nozzle replaced')).toBe(true);
   });
 
   test('refuses a password that breaks the policy', async () => {

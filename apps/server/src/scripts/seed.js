@@ -29,7 +29,7 @@ if (config.NODE_ENV === 'production' && process.env.SEED_ALLOW_PRODUCTION !== 't
 try {
   await mongoose.connect(config.MONGODB_URI, { serverSelectionTimeoutMS: 10_000 });
   await mongoose.connection.syncIndexes();
-  const { plant, users, password, line, products, scenario, inventory, orders } =
+  const { plant, users, password, line, products, scenario, inventory, orders, productionLogs } =
     await seedDatabase(config, {
       password: process.env.SEED_PASSWORD || undefined,
     });
@@ -44,6 +44,9 @@ try {
   console.log(`Scenario: ${scenario.name} (id ${scenario.id})`);
   console.log(
     `Inventory: ${inventory.items} packaging items (${inventory.created} new); orders added: ${orders}`,
+  );
+  console.log(
+    `Production history: ${productionLogs ? `${productionLogs} shift logs added` : 'already there'}`,
   );
   console.log(`\nDev password for every seeded user: ${password}\n`);
 } catch (err) {

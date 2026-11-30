@@ -1,5 +1,417 @@
-import PagePlaceholder from './PagePlaceholder.jsx';
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ClipboardList, FileSpreadsheet, FileText, Gauge, Pencil } from 'lucide-react';
+import { PERMISSIONS, REJECT_REASON_LABELS, localDay, periodEnding } from '@factoryflow/shared';
+import {
+  Button,
+  DataTable,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  Panel,
+  Skeleton,
+  useToast,
+} from '../components/ui';
+import { canAccess } from '../auth/access.js';
+import { useCurrentUser } from '../auth/hooks.js';
+import { cn } from '../lib/cn.js';
+import { errorMessage, useListPlantsQuery } from '../store/api.js';
+import {
+  useCreateReportMutation,
+  useDownloadReportMutation,
+  useGetOeeQuery,
+  useListProductionLogsQuery,
+} from '../store/analyticsApi.js';
+import { useListLinesInfiniteQuery } from '../store/factoryApi.js';
+import {
+  DowntimeBars,
+  OeeDistribution,
+  OeeRings,
+  OeeTrend,
+  RejectPareto,
+  int,
+  pct,
+} from '../features/analytics/charts.jsx';
+import { ShiftLogDialog } from '../features/analytics/ShiftLogDialog.jsx';
+import { inputClass } from '../features/line-designer/parts.jsx';
+import { useSetSearchParam } from '../lib/searchParams.js';
 
+const PERIODS = [7, 30, 90];
+const P = PERMISSIONS;
+export const LOG_PRODUCTION = [P.MANAGE_ORDERS, P.RUN_SIMULATIONS];
+
+const ratio = (key, header) => ({
+  key,
+  header,
+  align: 'right',
+  mono: true,
+  sortable: true,
+  render: (r) => pct(r[key]),
+});
+
+/** A chart panel with its title and a one-line explanation. */
+function ChartPanel({ title, note, className, children }) {
+  return (
+    <Panel className={cn('space-y-3', className)}>
+      <header>
+        <h2 className="text-base font-medium">{title}</h2>
+        {note && <p className="text-2xs text-muted">{note}</p>}
+      </header>
+      {children}
+    </Panel>
+  );
+}
+
+/** /oee-analytics: OEE = availability × performance × quality from shift logs (module 12). */
 export default function OeeAnalytics() {
-  return <PagePlaceholder pageId="oee-analytics" />;
+  const user = useCurrentUser();
+  const { toast } = useToast();
+  const [params] = useSearchParams();
+  const days = PERIODS.includes(Number(params.get('days'))) ? Number(params.get('days')) : 30;
+  const lineId = params.get('line') ?? '';
+  const period = useMemo(() => periodEnding(localDay(new Date()), days), [days]);
+  const query = { ...period, lineId: lineId || undefined };
+
+  const lines = useListLinesInfiniteQuery({ limit: 50 });
+  const lineList = lines.data?.pages.flatMap((p) => p.data) ?? [];
+  const plants = useListPlantsQuery();
+  const plant = plants.data?.data.find((p) => p.id === user?.plantId) ?? plants.data?.data[0];
+  const oee = useGetOeeQuery(query);
+  const logs = useListProductionLogsQuery({ ...query, limit: 200 });
+  const [logging, setLogging] = useState(false);
+  const [createReport, reportState] = useCreateReportMutation();
+  const [download] = useDownloadReportMutation();
+  const canLog = canAccess(user?.role, LOG_PRODUCTION);
+
+  const set = useSetSearchParam();
+
+  async function exportAs(format) {
+    const r = await createReport({ type: 'oee', format, ...period, lineId: lineId || null });
+    if (r.error) {
+      toast({
+        title: 'Could not create the report',
+        description: errorMessage(r.error),
+        tone: 'alert',
+      });
+      return;
+    }
+    const d = await download(r.data);
+    toast(
+      d.error
+        ? {
+            title: 'Could not download the report',
+            description: errorMessage(d.error),
+            tone: 'alert',
+          }
+        : {
+            title: `${r.data.fileName} downloaded`,
+            description: 'It is also kept under Reports.',
+            tone: 'good',
+          },
+    );
+  }
+
+  const data = oee.data;
+  const empty = data && data.totals.shifts === 0;
+
+  return (
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-bold">OEE Analytics</h1>
+        <span className="font-mono text-2xs text-muted">
+          {period.from} to {period.to}
+        </span>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 text-sm">
+            <span className="text-muted">Line</span>
+            <select
+              className={cn(inputClass, 'w-40')}
+              value={lineId}
+              onChange={(e) => set('line', e.target.value)}
+            >
+              <option value="">All lines</option>
+              {lineList.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div role="group" aria-label="Period" className="flex rounded border p-0.5">
+            {PERIODS.map((d) => (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={d === days}
+                onClick={() => set('days', d === 30 ? '' : String(d))}
+                className={cn(
+                  'rounded-sm px-2.5 py-1 text-sm text-muted hover:text-text',
+                  d === days && 'bg-surface2 text-text',
+                )}
+              >
+                {d} days
+              </button>
+            ))}
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => exportAs('pdf')}
+            disabled={!data || empty}
+            loading={reportState.isLoading && reportState.originalArgs?.format === 'pdf'}
+          >
+            <FileText className="h-4 w-4" aria-hidden="true" /> PDF
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => exportAs('xlsx')}
+            disabled={!data || empty}
+            loading={reportState.isLoading && reportState.originalArgs?.format === 'xlsx'}
+          >
+            <FileSpreadsheet className="h-4 w-4" aria-hidden="true" /> Excel
+          </Button>
+          {canLog && (
+            <Button
+              size="sm"
+              onClick={() => setLogging(true)}
+              disabled={!lineList.length || !plant}
+            >
+              <ClipboardList className="h-4 w-4" aria-hidden="true" /> Log shift output
+            </Button>
+          )}
+        </div>
+      </header>
+
+      {oee.isLoading ? (
+        <div className="grid grid-cols-3 gap-4">
+          <Skeleton label="Loading OEE" className="h-64" />
+          <Skeleton label="Loading the trend" className="col-span-2 h-64" />
+        </div>
+      ) : oee.error ? (
+        <Panel>
+          <ErrorState
+            title="Could not load OEE"
+            message={errorMessage(oee.error)}
+            onRetry={oee.refetch}
+          />
+        </Panel>
+      ) : empty ? (
+        <Panel>
+          <EmptyState
+            icon={Gauge}
+            title="No shifts logged in this period"
+            description="OEE is worked out from shift logs: what each line made, how long it stood still and how many units were good."
+            action={
+              canLog && (
+                <Button onClick={() => setLogging(true)} disabled={!lineList.length || !plant}>
+                  Log shift output
+                </Button>
+              )
+            }
+          />
+        </Panel>
+      ) : (
+        <>
+          <div className="grid grid-cols-3 gap-4">
+            <ChartPanel
+              title="Overall equipment effectiveness"
+              note={`${data.totals.shifts} shifts · ${int(data.totals.totalCount)} units made · ${int(data.totals.downtimeMin)} min down`}
+            >
+              <OeeRings totals={data.totals} target={data.target} previous={data.previous} />
+            </ChartPanel>
+            <ChartPanel
+              className="col-span-2"
+              title="OEE trend"
+              note="Each day's OEE, and the rolling 7-day OEE that smooths it."
+            >
+              <OeeTrend days={data.byDay} target={data.target} />
+            </ChartPanel>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <ChartPanel
+              title="Downtime by reason"
+              note="Minutes the line stood still, which lowers availability."
+            >
+              {data.downtime.length ? (
+                <DowntimeBars rows={data.downtime} />
+              ) : (
+                <p className="text-sm text-muted">No downtime in this period.</p>
+              )}
+            </ChartPanel>
+            <ChartPanel
+              title="Reject Pareto"
+              note="Rejects by failed QC check, largest first. Fix the first few to fix most rejects."
+            >
+              {data.rejects.length ? (
+                <>
+                  <RejectPareto rows={data.rejects} />
+                  <DataTable
+                    caption="Rejects by failed check"
+                    rows={data.rejects.map((r) => ({
+                      ...r,
+                      label: REJECT_REASON_LABELS[r.reason] ?? r.reason,
+                    }))}
+                    getRowId={(r) => r.reason}
+                    columns={[
+                      { key: 'label', header: 'Check' },
+                      {
+                        key: 'count',
+                        header: 'Rejects',
+                        align: 'right',
+                        mono: true,
+                        render: (r) => int(r.count),
+                      },
+                      {
+                        key: 'share',
+                        header: 'Share',
+                        align: 'right',
+                        mono: true,
+                        render: (r) => pct(r.share),
+                      },
+                      {
+                        key: 'cumulativeShare',
+                        header: 'Running share',
+                        align: 'right',
+                        mono: true,
+                        render: (r) => pct(r.cumulativeShare),
+                      },
+                    ]}
+                  />
+                </>
+              ) : (
+                <p className="text-sm text-muted">No rejects in this period.</p>
+              )}
+            </ChartPanel>
+          </div>
+
+          <div className="grid grid-cols-3 gap-4">
+            <ChartPanel title="By shift">
+              <DataTable
+                caption="OEE by shift"
+                rows={data.byShift}
+                getRowId={(r) => r.shift}
+                columns={[
+                  { key: 'shift', header: 'Shift', mono: true },
+                  ratio('availability', 'A'),
+                  ratio('performance', 'P'),
+                  ratio('quality', 'Q'),
+                  ratio('oee', 'OEE'),
+                ]}
+              />
+              {data.byLine.length > 1 && (
+                <DataTable
+                  caption="OEE by line"
+                  rows={data.byLine}
+                  getRowId={(r) => r.lineId}
+                  columns={[{ key: 'name', header: 'Line' }, ratio('oee', 'OEE')]}
+                />
+              )}
+            </ChartPanel>
+            <ChartPanel
+              title="Shifts by OEE"
+              note={`How many shifts fell in each OEE band; ${pct(data.target, 0)} and up is on target.`}
+            >
+              <OeeDistribution buckets={data.distribution} target={data.target} />
+            </ChartPanel>
+            <ChartPanel title="Lowest OEE shifts">
+              <DataTable
+                caption="The five lowest OEE shifts"
+                rows={data.worst}
+                columns={[
+                  { key: 'day', header: 'Day', mono: true, nowrap: true },
+                  { key: 'shift', header: 'Shift', mono: true },
+                  {
+                    key: 'downtimeMin',
+                    header: 'Down',
+                    align: 'right',
+                    mono: true,
+                    render: (r) => `${int(r.downtimeMin)} min`,
+                  },
+                  {
+                    key: 'oee',
+                    header: 'OEE',
+                    align: 'right',
+                    mono: true,
+                    render: (r) => pct(r.oee),
+                  },
+                ]}
+              />
+            </ChartPanel>
+          </div>
+        </>
+      )}
+
+      {!empty && (
+        <ChartPanel title="Shift log" note="Every logged shift in the period, newest first.">
+          <DataTable
+            caption="Shift logs"
+            loading={logs.isLoading}
+            error={logs.error ? errorMessage(logs.error) : null}
+            onRetry={logs.refetch}
+            rows={logs.data?.data}
+            emptyTitle="No shifts logged"
+            columns={[
+              { key: 'day', header: 'Day', mono: true, nowrap: true, sortable: true },
+              { key: 'shift', header: 'Shift', mono: true, sortable: true },
+              { key: 'lineName', header: 'Line', sortable: true },
+              { key: 'productName', header: 'Product', render: (r) => r.productName ?? '–' },
+              {
+                key: 'totalCount',
+                header: 'Made',
+                align: 'right',
+                mono: true,
+                sortable: true,
+                render: (r) => int(r.totalCount),
+              },
+              {
+                key: 'downtimeMin',
+                header: 'Down',
+                align: 'right',
+                mono: true,
+                sortable: true,
+                render: (r) => `${r.downtimeMin} min`,
+              },
+              ratio('availability', 'A'),
+              ratio('performance', 'P'),
+              ratio('quality', 'Q'),
+              ratio('oee', 'OEE'),
+              ...(canLog
+                ? [
+                    {
+                      key: 'edit',
+                      header: <span className="sr-only">Correct</span>,
+                      render: (r) => (
+                        <IconButton
+                          label={`Correct ${r.lineName} shift ${r.shift} of ${r.day}`}
+                          size="sm"
+                          onClick={() =>
+                            setLogging({ lineId: r.lineId, day: r.day, shift: r.shift })
+                          }
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </IconButton>
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        </ChartPanel>
+      )}
+
+      {logging && plant && (
+        <ShiftLogDialog
+          open
+          onClose={() => setLogging(false)}
+          lines={lineList}
+          plant={plant}
+          defaultLineId={logging.lineId ?? lineId}
+          defaultDay={logging.day}
+          defaultShift={logging.shift}
+        />
+      )}
+    </div>
+  );
 }

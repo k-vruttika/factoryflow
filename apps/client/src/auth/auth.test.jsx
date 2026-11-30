@@ -173,7 +173,7 @@ describe('route guards by permission', () => {
   test('a plant manager sees the audit tab but not users or plants', async () => {
     mockApi({}, { user: makeUser('plantManager') });
     const { router } = renderApp('/admin');
-    expect(await screen.findByText('Audit log arrives in Phase 10')).toBeInTheDocument();
+    expect(await screen.findByRole('search', { name: 'Filter the audit log' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/admin/audit');
     const tabs = screen.getByRole('navigation', { name: 'Admin sections' });
     expect(

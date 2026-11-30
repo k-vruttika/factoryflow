@@ -4,11 +4,15 @@ import { ERROR_CODES } from '@factoryflow/shared';
 import { AppError } from '../errors.js';
 import { processRun, recoverRuns } from '../services/simulations.js';
 import { planPreventive } from '../services/maintenance.js';
+import { sendWeeklyReports } from '../services/reports.js';
 import { createSimPool } from './sim-pool.js';
 
 export const SIM_JOB = 'simulation.run';
 /** Daily: open preventive work orders that fall due (module 16). */
 export const PREVENTIVE_JOB = 'maintenance.preventive';
+export const WEEKLY_REPORT_JOB = 'reports.weekly';
+/** Mondays 02:30 UTC (08:00 in India): last week's OEE report to every plant manager. */
+export const WEEKLY_REPORT_CRON = '30 2 * * 1';
 export const JOB_COLLECTION = 'agendaJobs';
 /** Agenda retries an attempt that failed for an infrastructure reason this many times. */
 export const MAX_JOB_RETRIES = 2;
@@ -64,9 +68,14 @@ export function createJobQueue({ config, logger }) {
           if (created.length)
             logger.info({ created: created.length }, 'Preventive work orders planned');
         });
+        agenda.define(WEEKLY_REPORT_JOB, async () => {
+          const sent = await sendWeeklyReports();
+          logger.info({ plants: sent.length }, 'Weekly reports sent');
+        });
         await agenda.start();
         // One recurring job for all instances (Agenda keeps a single document per name).
         await agenda.every('24 hours', PREVENTIVE_JOB);
+        await agenda.every(WEEKLY_REPORT_CRON, WEEKLY_REPORT_JOB, undefined, { timezone: 'UTC' });
         state = 'running';
       } else {
         await agenda.ready;

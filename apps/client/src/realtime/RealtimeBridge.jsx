@@ -76,9 +76,13 @@ export default function RealtimeBridge() {
         tone: notification.severity === 'critical' ? 'alert' : 'neutral',
       });
     };
+    // A shift was logged (module 12): OEE figures and the shift log change.
+    const onProduction = () =>
+      dispatch(baseApi.util.invalidateTags(['Oee', 'ProductionLogs', 'Audit']));
     socket.on(E.WORKORDER_UPDATED, onWorkOrder);
     socket.on(E.WORKORDER_ASSIGNED, onWorkOrder);
     socket.on(E.MACHINE_STATUS, onMachine);
+    socket.on(E.PRODUCTION_LOGGED, onProduction);
     socket.on(E.NOTIFICATION_NEW, onNotification);
     socket.on(E.QC_INSPECTION, onInspection);
     socket.on(E.QC_REJECT_RATE, onRejectRate);
@@ -91,6 +95,7 @@ export default function RealtimeBridge() {
       socket.off(E.WORKORDER_UPDATED, onWorkOrder);
       socket.off(E.WORKORDER_ASSIGNED, onWorkOrder);
       socket.off(E.MACHINE_STATUS, onMachine);
+      socket.off(E.PRODUCTION_LOGGED, onProduction);
       socket.off(E.NOTIFICATION_NEW, onNotification);
       socket.off(E.QC_INSPECTION, onInspection);
       socket.off(E.QC_REJECT_RATE, onRejectRate);

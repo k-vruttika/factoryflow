@@ -12,11 +12,13 @@ import {
   Wrench,
   Box,
   Package,
+  FileText,
 } from 'lucide-react';
 import { PERMISSIONS as P } from '@factoryflow/shared';
 import { canAccess } from '../auth/access.js';
 
-// The 12 pages from SYNOPSIS section 11.4, plus Products (module 14). `permission` (any of, if an array) guards the route
+// The 12 pages from SYNOPSIS section 11.4, plus Products (module 14) and
+// Reports (module 18). `permission` (any of, if an array) guards the route
 // and hides the link for roles without it. `load` is a dynamic import so each page is its own chunk.
 export const pages = [
   {
@@ -109,6 +111,15 @@ export const pages = [
     icon: Gauge,
     concept: 'A × P × Q rings, rolling trend, reject Pareto',
     load: () => import('../pages/OeeAnalytics.jsx'),
+  },
+  {
+    id: 'reports',
+    permission: P.VIEW_DASHBOARDS,
+    path: '/reports',
+    title: 'Reports',
+    icon: FileText,
+    concept: 'PDF and Excel reports, the weekly email',
+    load: () => import('../pages/Reports.jsx'),
   },
   {
     id: 'qc-station',

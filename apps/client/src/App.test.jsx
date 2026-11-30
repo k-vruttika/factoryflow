@@ -13,10 +13,12 @@ const BUILT = [
   'factory-3d',
   'inventory',
   'maintenance',
+  'oee-analytics',
   'orders-schedule',
   'qc-station',
   'line-designer',
   'products',
+  'reports',
   'simulation-runs',
 ];
 const placeholderPages = pages.filter((p) => !BUILT.includes(p.id));
@@ -25,11 +27,11 @@ beforeEach(() => {
   mockApi({}, { user: admin });
 });
 
-test('the sidebar links to all 13 pages for an admin', async () => {
+test('the sidebar links to all 14 pages for an admin', async () => {
   renderApp('/');
   const nav = await screen.findByRole('navigation', { name: 'Primary' });
-  expect(within(nav).getAllByRole('link')).toHaveLength(13);
-  expect(pages).toHaveLength(13);
+  expect(within(nav).getAllByRole('link')).toHaveLength(14);
+  expect(pages).toHaveLength(14);
 });
 
 test.each(placeholderPages)(

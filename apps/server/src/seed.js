@@ -2,9 +2,14 @@ import mongoose from 'mongoose';
 import {
   ROLES,
   ROLE_LABELS,
+  addDays,
+  dayToDate,
   defaultMachine,
+  idealRateOf,
   lineToScenarioConfig,
+  localDay,
   passwordSchema,
+  shiftWindow,
 } from '@factoryflow/shared';
 import {
   InventoryItem,
@@ -13,6 +18,7 @@ import {
   PRODUCT_MODELS,
   Plant,
   Product,
+  ProductionLog,
   ProductionOrder,
   Scenario,
   StockMovement,
@@ -317,6 +323,140 @@ async function seedOrders(plant, byUser) {
   return n;
 }
 
+/** Days of shift production history the seed writes (SYNOPSIS 8.3: a month of history). */
+export const SEED_HISTORY_DAYS = 30;
+
+/** Small seeded PRNG (mulberry32): the same history on every machine and every reseed. */
+function prng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** How rejects split by failed check, per product type (label position leads on juice). */
+const REJECT_MIX = {
+  liquid: [
+    ['labelOffsetMm', 0.46],
+    ['fillMl', 0.3],
+    ['seal', 0.15],
+    ['barcode', 0.09],
+  ],
+  solid: [
+    ['weightG', 0.5],
+    ['batchCode', 0.2],
+    ['expiry', 0.15],
+    ['barcode', 0.15],
+  ],
+  powder: [
+    ['weightG', 0.45],
+    ['seal', 0.3],
+    ['print', 0.15],
+    ['barcode', 0.1],
+  ],
+};
+
+/**
+ * A month of shift production logs for Line A (module 12), once per plant. Mostly juice with a
+ * product switch every few days (changeover), minor stops every shift, random breakdowns and
+ * one long filler breakdown, the night shift a little slower, and the last week improving.
+ */
+async function seedProductionHistory(plant, line, byUser) {
+  if (await ProductionLog.exists({ plantId: plant._id })) return 0;
+  const machines = await Machine.find({ lineId: line._id }, { speed: 1 }).lean();
+  const ideal = idealRateOf(machines);
+  const products = await Product.find({ plantId: plant._id }).lean();
+  const bySku = new Map(products.map((x) => [x.sku, x]));
+  const plan = ['MJ-500', 'MJ-500', 'MJ-500', 'MJ-500', 'BB-12', 'MJ-500', 'DP-1000'];
+  const rand = prng(20261130);
+  const between = (lo, hi) => lo + rand() * (hi - lo);
+  const now = new Date();
+  const today = localDay(now, plant.timezone);
+  const docs = [];
+  let previousSku = null;
+  for (let ago = SEED_HISTORY_DAYS; ago >= 1; ago--) {
+    const day = addDays(today, -ago);
+    const sku = plan[Math.floor((SEED_HISTORY_DAYS - ago) / 4) % plan.length];
+    const product = bySku.get(sku);
+    for (const shift of plant.shifts) {
+      const w = shiftWindow(day, shift, plant.timezone);
+      if (w.end > now) continue;
+      const downtime = [{ reason: 'minorStop', minutes: Math.round(between(8, 24)), note: '' }];
+      if (sku !== previousSku && previousSku !== null) {
+        downtime.push({
+          reason: 'changeover',
+          minutes: Math.round(between(25, 40)),
+          note: `Changeover to ${product?.name ?? sku}`,
+        });
+      }
+      previousSku = sku;
+      if (ago === 9 && shift.name === 'B') {
+        downtime.push({ reason: 'breakdown', minutes: 95, note: 'M02 Filler: nozzle jammed' });
+      } else if (rand() < 0.14) {
+        downtime.push({
+          reason: 'breakdown',
+          minutes: Math.round(between(18, 60)),
+          note: rand() < 0.5 ? 'M03 Labeller: label jam' : 'M02 Filler: valve leak',
+        });
+      }
+      if (rand() < 0.06) {
+        downtime.push({
+          reason: 'material',
+          minutes: Math.round(between(10, 25)),
+          note: 'Waiting for bottles',
+        });
+      }
+      const downtimeMin = downtime.reduce((a, d) => a + d.minutes, 0);
+      const runMin = Math.max(0, w.plannedMin - downtimeMin);
+      const night = shift.name === 'C' ? 0.04 : 0;
+      const better = ago <= 7 ? 0.025 : 0;
+      const perf = Math.min(0.98, between(0.87, 0.93) - night + better);
+      const totalCount = Math.round(ideal * runMin * perf);
+      const quality = Math.min(0.997, between(0.978, 0.992) - night / 4 + better / 5);
+      const goodCount = Math.round(totalCount * quality);
+      const bad = totalCount - goodCount;
+      const mix = REJECT_MIX[product?.type ?? 'liquid'];
+      let left = bad;
+      const rejects = mix
+        .map(([reason, share], k) => {
+          const count = k === mix.length - 1 ? left : Math.round(bad * share);
+          left -= count;
+          return { reason, count };
+        })
+        .filter((r) => r.count > 0);
+      docs.push({
+        plantId: plant._id,
+        lineId: line._id,
+        lineName: line.name,
+        day,
+        date: dayToDate(day),
+        shift: shift.name,
+        start: w.start,
+        end: w.end,
+        productId: product?._id ?? null,
+        productName: product?.name ?? null,
+        plannedMin: w.plannedMin,
+        idealRatePerMin: ideal,
+        downtime,
+        totalCount,
+        goodCount,
+        rejects,
+        source: 'seed',
+        createdBy: byUser,
+        updatedBy: byUser,
+        notes: ago === 9 && shift.name === 'B' ? 'Filler down 95 min, nozzle replaced' : '',
+      });
+    }
+  }
+  // create() (not insertMany) so the derived OEE fields are computed on save.
+  await ProductionLog.create(docs);
+  return docs.length;
+}
+
 /** Create the baseline scenario of Line A once, from the line as it is now. */
 async function seedScenario(plant, line, editorId) {
   const existing = await Scenario.findOne({
@@ -368,7 +508,7 @@ async function seedScenario(plant, line, editorId) {
  * to `password`, creates Line A if missing, upserts the three demo products and creates the
  * Line A baseline scenario if missing.
  * Other data is left alone.
- * TODO(Phase 10+): production orders and a month of history (SYNOPSIS 8.3).
+ * Also a few draft orders, the packaging stock and a month of shift production logs.
  */
 export async function seedDatabase(config, { password = DEFAULT_SEED_PASSWORD } = {}) {
   passwordSchema.parse(password);
@@ -397,6 +537,7 @@ export async function seedDatabase(config, { password = DEFAULT_SEED_PASSWORD } 
   const scenario = await seedScenario(plant, line, manager?._id ?? null);
   const inventory = await seedInventory(plant, manager?._id ?? null);
   const orders = await seedOrders(plant, manager?._id ?? null);
+  const productionLogs = await seedProductionHistory(plant, line, manager?._id ?? null);
   return {
     plant: { id: String(plant._id), name: plant.name, code: plant.code },
     users,
@@ -406,5 +547,6 @@ export async function seedDatabase(config, { password = DEFAULT_SEED_PASSWORD } 
     scenario: { id: String(scenario._id), name: scenario.name },
     inventory,
     orders,
+    productionLogs,
   };
 }

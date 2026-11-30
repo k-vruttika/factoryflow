@@ -1,6 +1,6 @@
 import { badRequest } from '../errors.js';
 
-const DATE_FIELDS = new Set(['createdAt', 'updatedAt', 'lastLoginAt']);
+const DATE_FIELDS = new Set(['createdAt', 'updatedAt', 'lastLoginAt', 'date']);
 const COLLATION = { locale: 'en', strength: 2 }; // case-insensitive ordering for names
 
 export function parseSort(sort) {
@@ -28,7 +28,11 @@ export const containsRegex = (q) => new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, 
  * with find(filter). Sorted by `sort` then _id, so pages are stable under inserts.
  * Returns { data, nextCursor }.
  */
-export async function paginate(source, { filter = {}, sort, limit, cursor, map = (d) => d }) {
+export async function paginate(
+  source,
+  // collation: null for $text queries, which only run with the simple collation.
+  { filter = {}, sort, limit, cursor, map = (d) => d, collation = COLLATION },
+) {
   const { field, dir } = parseSort(sort);
   let where = filter;
   if (cursor) {
@@ -41,7 +45,7 @@ export async function paginate(source, { filter = {}, sort, limit, cursor, map =
   const docs = await source
     .find(where)
     .sort({ [field]: dir, _id: dir })
-    .collation(COLLATION)
+    .collation(collation ?? { locale: 'simple' })
     .limit(limit + 1)
     .lean();
   const page = docs.slice(0, limit);

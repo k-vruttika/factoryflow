@@ -1016,3 +1016,80 @@ See README.md. In short: `npm install`, create `apps/server/.env` from `.env.exa
 - Spare parts and maintenance costs are not tracked on work orders.
 - Notifications have no per-user settings (mute, email on/off); email goes to every user of
   the role in the plant.
+
+## Phase 11 — Analytics and OEE (12), Reports and Audit Trail (18)
+
+**Built**
+
+- Shared (`production.js`): OEE = availability × performance × quality from summed shift figures
+  (`oeeFromSums`, `shiftOee`); the ideal rate is the slowest machine's rated speed; downtime
+  reasons (breakdown, changeover, minor stops, waiting for material) with their cause colours;
+  reject reasons are the QC checks; plant-local shift windows (`shiftWindow`, night shift over
+  midnight, `lastFinishedShift`); schemas for shift logs, the OEE query, reports and the audit
+  query; socket event `production:logged`.
+- Server:
+  - `productionLogs`: one per line, day and shift (unique), with planned time from the plant
+    shift, downtime entries, units made and good, rejects by check; run time, ideal count and the
+    OEE parts are derived on save. `GET /production-logs/draft` prefills a shift: breakdown
+    downtime from work orders overlapping it, rejects from QC inspections, the product of the batch
+    that ran. Create (admin, plant manager, operator; 409 if logged) and correct (version, 409 if
+    stale), both audited with the diff.
+  - `GET /analytics/oee`: one aggregation with `$facet` (totals, by shift, by line via `$lookup`,
+    by day with the rolling 7-day OEE via `$setWindowFields`, downtime by reason, reject Pareto
+    with running share, OEE classes via `$bucket`, the five lowest shifts), plus the previous
+    period and the 85% target.
+  - Reports: OEE and quality or maintenance, as PDF (PDFKit) or Excel (ExcelJS), stored in GridFS
+    with a `reports` document; list, create and download. The Agenda job `reports.weekly`
+    (Mondays 02:30 UTC, 08:00 IST) emails last week's OEE report, PDF and Excel attached, to each
+    plant's active managers; managers and admins can send it now.
+  - Audit log API: `GET /audit` (newest first, cursor pagination, filters by action, record type,
+    person and days, `$text` search) and `GET /audit/facets`; admins see every plant, plant
+    managers their own.
+  - Seed: a month of shift history on Line A (90 shifts, about 83% OEE, product changeovers, a
+    long filler breakdown), deterministic.
+- Client:
+  - OEE Analytics: A × P × Q rings with the change vs the previous period, daily and rolling
+    7-day trend with the target, downtime by reason, reject Pareto (bars plus a table with the
+    running share; no second axis), OEE by shift and line, shifts by OEE class, lowest shifts, the
+    shift log; 7/30/90 days and line filters kept in the URL; export to PDF or Excel; live refresh
+    when a shift is logged. Charts with Recharts, colours from the design tokens.
+  - Log shift output dialog: line, day and shift (defaults to the last finished shift), prefilled
+    from the draft, live OEE preview, a warning when units exceed the rated speed; correcting a
+    logged shift.
+  - Reports page (`/reports`): the list, new report, download, "Email weekly report now".
+  - Admin and Audit, Audit log tab: search, filters, load more, and a drawer with the
+    before/after diff of each change.
+- Tests: shared 55, server 198 (draft from work orders and QC, logging, 409s, validation,
+  roles and scope, the aggregation figures including the rolling window, Pareto, buckets, PDF
+  and Excel files, the weekly email, audit paging, filters and text search, the seeded history),
+  client 166 (dashboard, filters in the URL, logging and correcting a shift, validation, export,
+  live refresh, reports, weekly send, audit search, filters, load more and the diff).
+- Browser checks (throwaway Playwright script, 1440 px, seeded data on the Docker Mongo, a
+  screenshot per step, deleted afterwards). All 9 pass: the dashboard over the seeded month;
+  period and line filters; an operator logs a shift and the manager's dashboard updates live;
+  correcting it; PDF and Excel export; reports, a maintenance PDF and the weekly email with both
+  files attached; the audit log finds the correction and shows the diff; roles (operators have no
+  audit log, QC reads OEE without logging); light theme.
+
+  The review found and fixed: two quick filter changes undid each other in the URL; the shift
+  dialog's line, day and shift fields had no working labels; "All lines" and "Not set" sent empty
+  ids that failed validation; units above the rated speed were silently capped at 100%.
+
+**How to run**
+
+1. `npm install` (adds `recharts`, `pdfkit`, `exceljs`).
+2. Reset the dev database and `npm run seed` for the month of history; `npm run dev`.
+3. Open OEE Analytics, Reports, and Admin and Audit → Audit log.
+4. `npm run check`; `npm run e2e`.
+
+**Known gaps**
+
+- The shift log on OEE Analytics lists every shift of the period (87 rows for 30 days); it
+  should show the latest few with "Show all" (next phase).
+- Shift output is entered by hand (prefilled from work orders and QC); it is not counted from the
+  line. The seed has one line, so the by-line view shows one row.
+- Reports are generated in the request (fast for a year of shifts); no audit export to Excel yet.
+- `npm audit`: ExcelJS depends on an old `uuid` with a moderate advisory for functions ExcelJS
+  does not use.
+- Flaky tests seen once each under full-suite load: the Phase 9 QC race test (two requests that
+  did not overlap) and the Phase 8 low-stock toast test; both pass on rerun.

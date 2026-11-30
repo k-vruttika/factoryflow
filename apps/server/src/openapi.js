@@ -4,6 +4,14 @@ import {
   createWorkOrderSchema,
   moveWorkOrderSchema,
   notificationListQuerySchema,
+  analyticsQuerySchema,
+  auditListQuerySchema,
+  createProductionLogSchema,
+  createReportSchema,
+  productionDraftQuerySchema,
+  productionLogListQuerySchema,
+  reportListQuerySchema,
+  updateProductionLogSchema,
   reportBreakdownSchema,
   updateWorkOrderSchema,
   workOrderListQuerySchema,
@@ -450,6 +458,79 @@ function planningPaths() {
     },
     '/stock-movements': {
       get: op('Inventory', 'The stock ledger (append-only)', { query: movementListQuerySchema }),
+    },
+    '/production-logs': {
+      get: op('Analytics', 'Shift production logs', {
+        query: productionLogListQuerySchema,
+        description: 'Anyone with dashboards. Cursor pagination; from/to are plant-local days.',
+      }),
+      post: op('Analytics', 'Log what a line made in one shift', {
+        requestBody: createProductionLogSchema,
+        status: 201,
+        description:
+          'Admin, plant manager or operator. Planned time comes from the plant shift, the ideal rate from the slowest machine; availability, performance, quality and OEE are derived. Audited; production:logged goes to the plant.',
+        errors: {
+          400: 'Unknown shift, not started yet, or more downtime than the shift',
+          404: 'Line not found',
+          409: 'Shift already logged (details.current)',
+        },
+      }),
+    },
+    '/production-logs/draft': {
+      get: op('Analytics', 'Prefill for a shift log', {
+        query: productionDraftQuerySchema,
+        description:
+          'Breakdown downtime from work orders overlapping the shift, rejects by failed QC check, the product of the batch that ran, and the existing log if there is one.',
+        errors: { 404: 'Line not found' },
+      }),
+    },
+    '/production-logs/{id}': {
+      patch: op('Analytics', 'Correct a shift log', {
+        path: id,
+        requestBody: updateProductionLogSchema,
+        description: 'Carries the version. Audited with the before/after diff.',
+        errors: { ...nf, 409: 'Stale version (details.current)' },
+      }),
+    },
+    '/analytics/oee': {
+      get: op('Analytics', 'OEE of a period', {
+        query: analyticsQuerySchema,
+        description:
+          'One aggregation ($facet): totals, by shift, by line ($lookup), by day with the rolling 7-day OEE ($setWindowFields), downtime by reason, reject Pareto with running share, OEE distribution ($bucket), the five lowest shifts; plus the previous period and the 85% target.',
+      }),
+    },
+    '/reports': {
+      get: op('Reports', 'Generated reports', { query: reportListQuerySchema }),
+      post: op('Reports', 'Generate a report (PDF or Excel)', {
+        requestBody: createReportSchema,
+        status: 201,
+        description:
+          'OEE and quality, or maintenance, over a period. The file is stored in GridFS.',
+        errors: { 400: 'Unknown line or period too long' },
+      }),
+    },
+    '/reports/weekly/send': {
+      post: op('Reports', 'Send the weekly report now', {
+        description:
+          'Needs manageOrders. The Agenda job reports.weekly does this on Mondays 02:30 UTC: the OEE report of last week as PDF and Excel to every active plant manager.',
+      }),
+    },
+    '/reports/{id}/download': {
+      get: op('Reports', 'Download a report file', {
+        path: id,
+        okText: 'The file (application/pdf or the Excel type)',
+        errors: nf,
+      }),
+    },
+    '/audit': {
+      get: op('Audit', 'The audit log', {
+        query: auditListQuerySchema,
+        description:
+          'Needs viewAudit. Newest first, cursor pagination; filters by action, entity type, user and days; q is a text search over summaries and actions. Admins see every plant, plant managers their own.',
+      }),
+    },
+    '/audit/facets': {
+      get: op('Audit', 'Actions, entity types and people in the audit log (for filters)'),
     },
   };
 }
@@ -1387,6 +1468,9 @@ export function buildOpenApiSpec({ version }) {
       { name: 'Quality' },
       { name: 'Maintenance' },
       { name: 'Notifications' },
+      { name: 'Analytics' },
+      { name: 'Reports' },
+      { name: 'Audit' },
       { name: 'Platform' },
     ],
     paths,

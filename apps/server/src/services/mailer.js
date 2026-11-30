@@ -48,9 +48,11 @@ export function createMailer(config, logger, transport) {
     send = (message) => smtp.sendMail({ from: config.MAIL_FROM, ...message });
   } else {
     send = async (message) => {
+      const files = (message.attachments ?? []).map((a) => a.filename);
       logger.info(
-        { mail: { to: message.to, subject: message.subject, link: message.link } },
-        `[mail:console] ${message.subject} -> ${message.to}\n    ${message.link}`,
+        { mail: { to: message.to, subject: message.subject, link: message.link, files } },
+        `[mail:console] ${message.subject} -> ${message.to}\n    ${message.link}` +
+          (files.length ? `\n    attached: ${files.join(', ')}` : ''),
       );
     };
   }
@@ -66,6 +68,16 @@ export function createMailer(config, logger, transport) {
           .join('\n'),
         link,
         kind: 'alert',
+      }),
+    /** The weekly report (module 18), with the PDF and Excel files attached. */
+    sendReport: ({ to, name, subject, summary, link, attachments }) =>
+      send({
+        to,
+        subject: `[FactoryFlow] ${subject}`,
+        text: [`Hello ${name},`, '', ...summary, '', link ? `Open: ${link}` : ''].join('\n').trim(),
+        link,
+        attachments,
+        kind: 'report',
       }),
     sendInvite: (data) => send({ ...inviteMessage(data), link: data.link, kind: 'invite' }),
     sendPasswordReset: (data) => send({ ...resetMessage(data), link: data.link, kind: 'reset' }),

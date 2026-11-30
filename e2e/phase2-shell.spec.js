@@ -13,6 +13,7 @@ const PAGES = [
   ['Orders and Schedule', '/orders-schedule'],
   ['Inventory', '/inventory'],
   ['OEE Analytics', '/oee-analytics'],
+  ['Reports', '/reports'],
   ['QC Station', '/qc-station'],
   ['Maintenance', '/maintenance'],
   ['Admin and Audit', '/admin/users'],
