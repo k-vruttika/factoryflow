@@ -1084,8 +1084,7 @@ See README.md. In short: `npm install`, create `apps/server/.env` from `.env.exa
 
 **Known gaps**
 
-- The shift log on OEE Analytics lists every shift of the period (87 rows for 30 days); it
-  should show the latest few with "Show all" (next phase).
+- ~~The shift log on OEE Analytics lists every shift of the period~~ (done in the follow-up below).
 - Shift output is entered by hand (prefilled from work orders and QC); it is not counted from the
   line. The seed has one line, so the by-line view shows one row.
 - Reports are generated in the request (fast for a year of shifts); no audit export to Excel yet.
@@ -1093,3 +1092,15 @@ See README.md. In short: `npm install`, create `apps/server/.env` from `.env.exa
   does not use.
 - Flaky tests seen once each under full-suite load: the Phase 9 QC race test (two requests that
   did not overlap) and the Phase 8 low-stock toast test; both pass on rerun.
+
+**Follow-up (after v0.11)**
+
+- The shift log on OEE Analytics shows the latest 10 shifts, newest first, with a
+  "Show all N shifts" / "Show latest 10" toggle; it resets when the period or line changes.
+  Tests: the 10-row cap, expanding and collapsing, no button for a short log.
+- Flaky client tests fixed: the first tests in `phase11.test.jsx` and `phase7.test.jsx` load the
+  lazy page chunk (and Recharts) and timed out under full-suite load (the Phase 11 test waited up
+  to 10 s inside a 5 s test). Both now allow 10 s for the first render and 20 s per test.
+  `npm run check` passed twice in a row afterwards (client 168, server 198, shared 55, engine 30).
+- Browser check (throwaway script, 1440 px, seeded dev data): latest 10 over the seeded month,
+  Show all (87) and back, the 7-day filter (18 shifts, still 10 shown), light theme. All pass.

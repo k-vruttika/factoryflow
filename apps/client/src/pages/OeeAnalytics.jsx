@@ -37,6 +37,8 @@ import { inputClass } from '../features/line-designer/parts.jsx';
 import { useSetSearchParam } from '../lib/searchParams.js';
 
 const PERIODS = [7, 30, 90];
+/** Shifts shown in the shift log before "Show all". */
+export const SHIFT_LOG_PREVIEW = 10;
 const P = PERMISSIONS;
 export const LOG_PRODUCTION = [P.MANAGE_ORDERS, P.RUN_SIMULATIONS];
 
@@ -79,6 +81,14 @@ export default function OeeAnalytics() {
   const oee = useGetOeeQuery(query);
   const logs = useListProductionLogsQuery({ ...query, limit: 200 });
   const [logging, setLogging] = useState(false);
+  // The shift log shows the latest few shifts; "Show all" lists the whole period.
+  // Reset when the period or line changes.
+  const logKey = `${days}|${lineId}`;
+  const [allLogsFor, setAllLogsFor] = useState(null);
+  const showAllLogs = allLogsFor === logKey;
+  const logRows = logs.data?.data;
+  const shownLogs = showAllLogs ? logRows : logRows?.slice(0, SHIFT_LOG_PREVIEW);
+  const hiddenLogs = (logRows?.length ?? 0) - (shownLogs?.length ?? 0);
   const [createReport, reportState] = useCreateReportMutation();
   const [download] = useDownloadReportMutation();
   const canLog = canAccess(user?.role, LOG_PRODUCTION);
@@ -344,13 +354,20 @@ export default function OeeAnalytics() {
       )}
 
       {!empty && (
-        <ChartPanel title="Shift log" note="Every logged shift in the period, newest first.">
+        <ChartPanel
+          title="Shift log"
+          note={
+            showAllLogs
+              ? 'Every logged shift in the period, newest first.'
+              : `The latest ${SHIFT_LOG_PREVIEW} logged shifts in the period, newest first.`
+          }
+        >
           <DataTable
             caption="Shift logs"
             loading={logs.isLoading}
             error={logs.error ? errorMessage(logs.error) : null}
             onRetry={logs.refetch}
-            rows={logs.data?.data}
+            rows={shownLogs}
             emptyTitle="No shifts logged"
             columns={[
               { key: 'day', header: 'Day', mono: true, nowrap: true, sortable: true },
@@ -398,6 +415,20 @@ export default function OeeAnalytics() {
                 : []),
             ]}
           />
+          {(hiddenLogs > 0 || showAllLogs) && (
+            <div className="flex justify-center">
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-expanded={showAllLogs}
+                onClick={() => setAllLogsFor(showAllLogs ? null : logKey)}
+              >
+                {showAllLogs
+                  ? `Show latest ${SHIFT_LOG_PREVIEW}`
+                  : `Show all ${int(logRows.length)} shifts`}
+              </Button>
+            </div>
+          )}
         </ChartPanel>
       )}
 

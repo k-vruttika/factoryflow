@@ -161,6 +161,35 @@ describe('OEE analytics', () => {
     expect(q.get('lineId')).toBeNull();
     const days = (Date.parse(q.get('to')) - Date.parse(q.get('from'))) / 86_400_000 + 1;
     expect(days).toBe(30);
+    // The first test loads the page chunk and Recharts, which can take more than 5 s under load.
+  }, 20_000);
+
+  test('the shift log shows the latest 10 shifts, with "Show all" for the period', async () => {
+    const logs = Array.from({ length: 14 }, (_, i) =>
+      log({ id: id(900 + i), day: `2026-11-${String(29 - i).padStart(2, '0')}`, shift: 'A' }),
+    );
+    mockApi(base({ 'GET /production-logs': { data: logs, nextCursor: null } }), {
+      user: manager,
+    });
+    const user = userEvent.setup();
+    renderApp('/oee-analytics');
+    const table = await screen.findByRole('table', { name: 'Shift logs' });
+    const dataRows = () => within(table).getAllByRole('row').slice(1);
+    expect(await within(table).findByText('2026-11-29')).toBeInTheDocument();
+    expect(dataRows()).toHaveLength(10);
+    expect(within(table).queryByText('2026-11-16')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show all 14 shifts' }));
+    expect(dataRows()).toHaveLength(14);
+    expect(within(table).getByText('2026-11-16')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show latest 10' }));
+    expect(dataRows()).toHaveLength(10);
+  });
+
+  test('a short shift log has no "Show all" button', async () => {
+    mockApi(base(), { user: manager });
+    renderApp('/oee-analytics');
+    await screen.findByRole('table', { name: 'Shift logs' });
+    expect(screen.queryByRole('button', { name: /^Show all/ })).not.toBeInTheDocument();
   });
 
   test('period and line filters ask the server again and stay in the URL', async () => {

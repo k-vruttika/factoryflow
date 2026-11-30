@@ -289,7 +289,8 @@ describe('command center', () => {
     mockApi(handlers(), { user: manager });
     const user = userEvent.setup();
     renderApp('/');
-    await screen.findByRole('list', { name: 'Machines' });
+    // The first test also loads the page chunk: allow it more time under a loaded machine.
+    await screen.findByRole('list', { name: 'Machines' }, { timeout: 10_000 });
     expect(screen.getByRole('heading', { level: 1, name: 'Command Center' })).toBeInTheDocument();
     const tile = (label) => screen.getByText(label).parentElement;
     await waitFor(() => expect(tile('Throughput')).toHaveTextContent('1,800'));
@@ -330,7 +331,7 @@ describe('command center', () => {
     expect(within(inspector).getByText('300')).toBeInTheDocument();
     await user.click(within(inspector).getByRole('button', { name: 'Close machine details' }));
     expect(screen.queryByRole('region', { name: 'Machine M02 Filler' })).toBeNull();
-  });
+  }, 20_000);
 
   test('a new run of the line plays live from its ticks', async () => {
     mockApi(
