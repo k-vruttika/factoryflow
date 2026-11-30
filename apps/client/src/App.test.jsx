@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { pages } from './app/pages.js';
 import { apiError, jsonResponse, makeUser, mockApi, renderApp } from './test/utils.jsx';
@@ -9,6 +9,8 @@ const admin = makeUser('admin');
 const BUILT = [
   'admin-audit',
   'bottleneck-intelligence',
+  'command-center',
+  'factory-3d',
   'line-designer',
   'products',
   'simulation-runs',
@@ -83,7 +85,9 @@ test('health requests go to /api/v1/health', async () => {
 
 test('Ctrl+K opens the command palette and selecting a page navigates there', async () => {
   const { router } = renderApp('/');
-  await screen.findByRole('heading', { level: 1, name: 'Command Center' });
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { level: 1, name: 'Command Center' })).toBeInTheDocument(),
+  );
 
   await userEvent.keyboard('{Control>}k{/Control}');
   const input = await screen.findByPlaceholderText(/jump to a page/i);
@@ -97,7 +101,9 @@ test('Ctrl+K opens the command palette and selecting a page navigates there', as
 
 test('Cmd+K also opens the palette, and clicking the search box does too', async () => {
   renderApp('/');
-  await screen.findByRole('heading', { level: 1, name: 'Command Center' });
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { level: 1, name: 'Command Center' })).toBeInTheDocument(),
+  );
 
   await userEvent.keyboard('{Meta>}k{/Meta}');
   expect(await screen.findByPlaceholderText(/jump to a page/i)).toBeInTheDocument();

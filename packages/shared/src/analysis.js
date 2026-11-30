@@ -205,3 +205,91 @@ export const runBottleneckSchema = z.object({
     }),
   ),
 });
+
+// ---- twin playback (3D twin, module 02) ----
+
+export const MACHINE_STATE_VALUES = Object.freeze([
+  'process',
+  'rework',
+  'changeover',
+  'breakdown',
+  'blocked',
+  'starved',
+]);
+
+/** The state a machine spent most of a sample (seconds per state) in; ties go to the earlier. */
+export function dominantState(sample) {
+  let best = 'starved';
+  let bestSec = -1;
+  for (const k of MACHINE_STATE_VALUES) {
+    const sec = sample?.[k] ?? 0;
+    if (sec > bestSec) {
+      best = k;
+      bestSec = sec;
+    }
+  }
+  return best;
+}
+
+/**
+ * Compact per-bucket frames of one machine from its samples (in time order): the dominant
+ * state, the average queue (1 decimal) and the units passed. Same shape for `sim:tick` and
+ * GET /analysis/runs/:id/playback.
+ */
+export function compactSamples(id, samples) {
+  return {
+    id,
+    states: samples.map(dominantState),
+    // Rounded to 3 decimals first, as stored samples are, so live and stored frames match.
+    queues: samples.map((s) => Math.round(Math.round((s.queueAvg ?? 0) * 1000) / 100) / 10),
+    output: samples.map((s) => s.output ?? 0),
+  };
+}
+
+// ---- simulated OEE (Command Center; shift OEE from real data is module 12) ----
+
+const clamp01 = (x) => Math.min(1, Math.max(0, Number.isFinite(x) ? x : 0));
+
+/**
+ * OEE of a simulation run at its constraint (the primary bottleneck, else the slowest machine):
+ * availability = 1 − share of time in breakdown or changeover at the constraint;
+ * performance = line output ÷ (constraint speed × observed minutes × availability);
+ * quality = good output ÷ (good output + scrapped). Means over replications.
+ * `run` is a full run (machines with stateShare, kpis, config). Null without results.
+ */
+export function simulatedOee(run) {
+  const stations = run?.config?.stations ?? [];
+  const machines = run?.machines ?? [];
+  if (!run?.kpis || machines.length === 0 || stations.length === 0) return null;
+  const slowest = stations.reduce((a, s) => (s.speed < a.speed ? s : a), stations[0]);
+  const id = run.bottleneckId ?? run.bottleneck?.primaryId ?? slowest.id;
+  const station = stations.find((s) => s.id === id) ?? slowest;
+  const machine = machines.find((m) => m.id === station.id);
+  if (!machine?.stateShare) return null;
+  const share = machine.stateShare;
+  const availability = clamp01(1 - (share.breakdown ?? 0) - (share.changeover ?? 0));
+  const minutes = Math.max(0, run.shiftMinutes - (run.config?.warmupMin ?? 0));
+  const ideal = station.speed * minutes * availability;
+  const good = run.kpis.output ?? 0;
+  const scrapped = run.kpis.scrapped ?? 0;
+  const performance = ideal > 0 ? clamp01(good / ideal) : 0;
+  const quality = good + scrapped > 0 ? clamp01(good / (good + scrapped)) : 1;
+  return {
+    machineId: station.id,
+    availability,
+    performance,
+    quality,
+    oee: availability * performance * quality,
+  };
+}
+
+/** Reject rate of a run: rejects over units processed at all machines (mean over replications). */
+export function runRejectRate(run) {
+  const machines = run?.machines ?? [];
+  const processed = machines.reduce(
+    (a, m) => a + (m.output?.mean ?? 0) + (m.rejects?.mean ?? 0),
+    0,
+  );
+  const rejects = machines.reduce((a, m) => a + (m.rejects?.mean ?? 0), 0);
+  return processed > 0 ? rejects / processed : 0;
+}

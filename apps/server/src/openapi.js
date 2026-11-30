@@ -999,6 +999,19 @@ const paths = {
       },
     },
   },
+  '/analysis/runs/{id}/playback': {
+    get: {
+      tags: ['Analysis'],
+      summary: 'Per-minute frames of a run for the 3D twin',
+      description:
+        'Replication 0 of a run: for every machine (in flow order) the dominant state, average ' +
+        'queue and units passed per bucket (`bucketSec`, 60 s), the same shape as the live ' +
+        '`sim:tick` event, plus the incidents (breakdown, repair, changeover, rework) in time order.',
+      security: bearer,
+      parameters: [pathParam('id', 'Run id')],
+      responses: { 200: ok('Frames and incidents'), ...common, 404: err('Run not found') },
+    },
+  },
   '/analysis/latest': {
     get: {
       tags: ['Analysis'],

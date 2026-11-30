@@ -69,5 +69,10 @@ export default [
       'react-hooks/exhaustive-deps': 'warn',
     },
   },
+  // React Three Fiber scenes use Three.js props (position, args, intensity) on lowercase elements.
+  {
+    files: ['apps/client/src/**/*Scene.jsx'],
+    rules: { 'react/no-unknown-property': 'off' },
+  },
   prettier,
 ];

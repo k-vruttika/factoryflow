@@ -116,6 +116,7 @@ export function BottleneckTimeline({
   selectedShiftId,
   onSelectShift,
   replay,
+  controls = true,
 }) {
   const shiftAt = new Map(shifts.map((s) => [Math.round(s.t), s]));
   const left = (sec) => `${(100 * sec) / endSec}%`;
@@ -145,20 +146,22 @@ export function BottleneckTimeline({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-1">
-          {replay.playing ? (
-            <IconButton label="Pause replay" onClick={replay.pause}>
-              <Pause className="h-4 w-4" aria-hidden="true" />
+        {controls && (
+          <div className="flex items-center gap-1">
+            {replay.playing ? (
+              <IconButton label="Pause replay" onClick={replay.pause}>
+                <Pause className="h-4 w-4" aria-hidden="true" />
+              </IconButton>
+            ) : (
+              <IconButton label="Replay the shift" onClick={replay.play}>
+                <Play className="h-4 w-4" aria-hidden="true" />
+              </IconButton>
+            )}
+            <IconButton label="Reset replay" onClick={replay.reset} disabled={replay.t === null}>
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
             </IconButton>
-          ) : (
-            <IconButton label="Replay the shift" onClick={replay.play}>
-              <Play className="h-4 w-4" aria-hidden="true" />
-            </IconButton>
-          )}
-          <IconButton label="Reset replay" onClick={replay.reset} disabled={replay.t === null}>
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-          </IconButton>
-        </div>
+          </div>
+        )}
         <p className="min-w-0 flex-1 text-sm" aria-live="polite">
           {replay.t === null ? (
             <span className="text-muted">

@@ -62,3 +62,51 @@ test('analysis query and socket payload schemas', () => {
   });
   assert.equal(lineWatchSchema.safeParse({ lineId: 'nope' }).success, false);
 });
+
+test('simulated OEE at the constraint and the reject rate', async () => {
+  const { simulatedOee, runRejectRate, dominantState, compactSamples } = await import('./index.js');
+  const run = {
+    shiftMinutes: 480,
+    config: {
+      warmupMin: 0,
+      stations: [
+        { id: 'a', speed: 60 },
+        { id: 'b', speed: 40 },
+      ],
+    },
+    bottleneckId: 'b',
+    kpis: { output: 14400, scrapped: 160 },
+    machines: [
+      {
+        id: 'a',
+        output: { mean: 14600 },
+        rejects: { mean: 200 },
+        stateShare: { breakdown: 0.05, changeover: 0 },
+      },
+      {
+        id: 'b',
+        output: { mean: 14400 },
+        rejects: { mean: 0 },
+        stateShare: { breakdown: 0.1, changeover: 0.1 },
+      },
+    ],
+  };
+  const oee = simulatedOee(run);
+  assert.equal(oee.machineId, 'b');
+  assert.ok(Math.abs(oee.availability - 0.8) < 1e-9);
+  // ideal = 40/min × 480 min × 0.8 = 15360; 14400 / 15360 = 0.9375
+  assert.ok(Math.abs(oee.performance - 0.9375) < 1e-9);
+  assert.ok(Math.abs(oee.quality - 14400 / 14560) < 1e-9);
+  assert.ok(Math.abs(oee.oee - 0.8 * 0.9375 * (14400 / 14560)) < 1e-9);
+  assert.equal(simulatedOee({ ...run, kpis: null }), null);
+  assert.ok(Math.abs(runRejectRate(run) - 200 / 29200) < 1e-9);
+
+  assert.equal(dominantState({ process: 10, blocked: 50 }), 'blocked');
+  assert.equal(dominantState({}), 'process');
+  assert.deepEqual(compactSamples('m', [{ process: 60, queueAvg: 1.26, output: 3 }]), {
+    id: 'm',
+    states: ['process'],
+    queues: [1.3],
+    output: [3],
+  });
+});

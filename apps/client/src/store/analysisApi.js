@@ -25,6 +25,11 @@ export const analysisApi = baseApi.injectEndpoints({
       }),
       providesTags: ['Analysis'],
     }),
+    /** Per-minute frames of a run for the 3D twin (same shape as `sim:tick`). */
+    getPlayback: build.query({
+      query: (runId) => `/analysis/runs/${runId}/playback`,
+      providesTags: (_r, _e, runId) => [{ type: 'Analysis', id: `playback-${runId}` }],
+    }),
     getShift: build.query({
       query: (id) => `/analysis/shifts/${id}`,
       transformResponse: (body) => body.shift,
@@ -33,4 +38,9 @@ export const analysisApi = baseApi.injectEndpoints({
   }),
 });
 
-export const { useGetRunAnalysisQuery, useListShiftsInfiniteQuery, useGetShiftQuery } = analysisApi;
+export const {
+  useGetRunAnalysisQuery,
+  useListShiftsInfiniteQuery,
+  useGetShiftQuery,
+  useGetPlaybackQuery,
+} = analysisApi;

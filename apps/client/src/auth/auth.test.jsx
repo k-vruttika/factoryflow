@@ -22,9 +22,10 @@ describe('session bootstrap and login', () => {
   test('an existing session is restored from the refresh cookie without showing login', async () => {
     const api = mockApi({}, { user: makeUser('plantManager') });
     renderApp('/');
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Command Center' }),
-    ).toBeInTheDocument();
+    // The page swaps its loading heading for the loaded one, so wait on the query, not a node.
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: 'Command Center' })).toBeInTheDocument(),
+    );
     expect(api.calls('POST /auth/refresh')).toHaveLength(1);
   });
 

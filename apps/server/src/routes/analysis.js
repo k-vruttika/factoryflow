@@ -4,15 +4,19 @@ import {
   RUN_STATUSES,
   idParamsSchema,
   latestAnalysisQuerySchema,
+  compactSamples,
   shiftListQuerySchema,
 } from '@factoryflow/shared';
 import { notFound } from '../errors.js';
 import { containsRegex, paginate } from '../lib/pagination.js';
 import { plantScope, requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { BottleneckShift, SimulationRun, toRunDto, toShiftDto } from '../models/index.js';
+import { BottleneckShift, RunEvent, SimulationRun, toRunDto, toShiftDto } from '../models/index.js';
 
 export const ANALYSIS_MOUNT = '/analysis';
+
+/** Incidents returned with a playback (breakdowns, repairs, changeovers, rework sends). */
+const PLAYBACK_EVENT_LIMIT = 5000;
 
 /** A run's analysis carries at most this many shifts; the list endpoint pages through more. */
 const RUN_SHIFT_LIMIT = 500;
@@ -84,6 +88,40 @@ export function createAnalysisRouter({ config }) {
     const run = await SimulationRun.scoped(req.plantScope).findById(req.valid.params.id).lean();
     if (!run) throw notFound('Simulation not found');
     res.json(await runAnalysis(req, run));
+  });
+
+  // The 3D twin's playback of a run: per-minute frames of every machine (replication 0, the
+  // same shape as the live `sim:tick` event) and the incidents in time order.
+  router.get('/runs/:id/playback', validate({ params: idParamsSchema }), async (req, res) => {
+    const run = await SimulationRun.scoped(req.plantScope)
+      .findById(req.valid.params.id, { config: 1, lineId: 1, shiftMinutes: 1, status: 1 })
+      .lean();
+    if (!run) throw notFound('Simulation not found');
+    const events = await RunEvent.find({ 'meta.runId': run._id }, { sec: 1, meta: 1, data: 1 })
+      .sort({ t: 1 })
+      .lean();
+    const samples = new Map();
+    const incidents = [];
+    for (const e of events) {
+      if (e.meta.type === 'sample') {
+        if (!samples.has(e.meta.machineId)) samples.set(e.meta.machineId, []);
+        samples.get(e.meta.machineId).push({ sec: e.sec, ...e.data });
+      } else if (incidents.length < PLAYBACK_EVENT_LIMIT) {
+        incidents.push({ t: e.sec, type: e.meta.type, machineId: e.meta.machineId, data: e.data });
+      }
+    }
+    const first = samples.values().next().value ?? [];
+    const bucketSec = first.length > 1 ? first[1].sec - first[0].sec : 60;
+    const stations = run.config?.stations ?? [];
+    res.json({
+      runId: String(run._id),
+      lineId: String(run.lineId),
+      status: run.status,
+      shiftSec: run.shiftMinutes * 60,
+      bucketSec,
+      machines: stations.map((st) => compactSamples(st.id, samples.get(st.id) ?? [])),
+      events: incidents,
+    });
   });
 
   router.get('/latest', validate({ query: latestAnalysisQuerySchema }), async (req, res) => {

@@ -6,29 +6,20 @@
 // Cancelling is done by the pool terminating this thread.
 import { parentPort } from 'node:worker_threads';
 import { detectBottlenecks, runReplications, summarize } from '@factoryflow/sim-engine';
-import { BOTTLENECK_MIN_INTERVAL_SEC } from '@factoryflow/shared';
+import { BOTTLENECK_MIN_INTERVAL_SEC, compactSamples } from '@factoryflow/shared';
 
 /** Replication 0 is stored: per-minute samples and the incident events. */
 const DETAIL = { timeline: { bucketSec: 60 }, events: true };
 /** Every replication keeps its trace long enough for bottleneck detection. */
 const EACH = { trace: true };
 
-const STATES = ['process', 'rework', 'changeover', 'breakdown', 'blocked', 'starved'];
-
-/** The state a machine spent most of a sample in. */
-const dominantState = (s) => STATES.reduce((a, k) => (s[k] > s[a] ? k : a), 'starved');
-
-/** Compact per-minute states and queues of replication 0. */
+/** Compact per-minute states, queues and output of replication 0 (shared shape). */
 function ticksOf(first) {
   const tl = first.timeline;
   if (!tl) return null;
   return {
     bucketSec: tl.bucketSec,
-    machines: tl.machines.map((m) => ({
-      id: m.id,
-      states: m.samples.map(dominantState),
-      queues: m.samples.map((s) => Math.round(s.queueAvg * 10) / 10),
-    })),
+    machines: tl.machines.map((m) => compactSamples(m.id, m.samples)),
   };
 }
 

@@ -219,6 +219,32 @@ describe('bottleneck detection on a run', () => {
     expect((await as('managerA').get('/api/v1/analysis/shifts?cause=nope')).status).toBe(400);
   });
 
+  test('GET /analysis/runs/:id/playback returns per-minute frames and incidents', async () => {
+    const res = await as('qcA').get(`/api/v1/analysis/runs/${run.id}/playback`);
+    expect(res.status).toBe(200);
+    const { machines, events, bucketSec, shiftSec } = res.body;
+    expect(bucketSec).toBe(60);
+    expect(shiftSec).toBe(28800);
+    expect(machines.map((m) => m.id)).toEqual(scenario.config.stations.map((s) => s.id));
+    for (const m of machines) {
+      expect(m.states).toHaveLength(480);
+      expect(m.queues).toHaveLength(480);
+      expect(m.output).toHaveLength(480);
+    }
+    expect(machines[1].states).toContain('breakdown');
+    // Units passed at the last machine add up to the stored replication's output.
+    expect(machines[2].output.reduce((a, v) => a + v, 0)).toBe(run.perReplication[0].kpis.output);
+    expect(events.length).toBeGreaterThan(0);
+    expect(events.every((e, i) => i === 0 || e.t >= events[i - 1].t)).toBe(true);
+    expect(events.some((e) => e.type === 'breakdown' && e.machineId === machines[1].id)).toBe(true);
+    // Same shape as the live sim:tick event.
+    const tick = messages.find(
+      (m) => m.event === SOCKET_EVENTS.SIM_TICK && m.payload.runId === run.id,
+    );
+    expect(tick.payload.machines).toEqual(machines);
+    expect((await as('managerB').get(`/api/v1/analysis/runs/${run.id}/playback`)).status).toBe(404);
+  });
+
   test('GET /analysis/latest returns the latest finished run of the plant', async () => {
     const res = await as('managerA').get(`/api/v1/analysis/latest?lineId=${scenario.lineId}`);
     expect(res.status).toBe(200);

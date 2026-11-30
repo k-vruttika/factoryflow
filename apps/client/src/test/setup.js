@@ -19,6 +19,8 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 Element.prototype.scrollIntoView ??= () => {};
+// No WebGL in jsdom: the 3D twin shows its fallback and the machine list.
+HTMLCanvasElement.prototype.getContext = () => null;
 // Radix DropdownMenu uses pointer capture.
 Element.prototype.hasPointerCapture ??= () => false;
 Element.prototype.setPointerCapture ??= () => {};

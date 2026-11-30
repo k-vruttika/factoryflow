@@ -613,3 +613,84 @@ See README.md. In short: `npm install`, create `apps/server/.env` from `.env.exa
 - The layout lock warns a second editor; it does not block them.
 - The browser checks ran on a temporary local database because this computer has no
   `apps/server/.env` or Docker yet, so `npm run e2e` has not been run for this phase.
+
+## Phase 7 — 3D Digital Twin (02) and the Command Center
+
+**Built**
+
+- Shared: `compactSamples` and `dominantState` (one frame format for the live `sim:tick` and
+  stored playback: per machine and minute the dominant state, average queue and units passed;
+  queues rounded the same way in both), `simulatedOee(run)` (at the constraint: availability =
+  1 − breakdown and changeover share; performance = line output ÷ (constraint speed × observed
+  minutes × availability); quality = good ÷ (good + scrapped)) and `runRejectRate(run)`.
+- Server: `GET /analysis/runs/:id/playback` (plant-scoped, in OpenAPI): replication 0's frames
+  for every machine in flow order, `bucketSec`, `shiftSec`, and the incidents in time order. The
+  worker's `sim:tick` now carries the units passed too.
+- Client:
+  - 3D twin (`features/twin`, React Three Fiber + drei + three 0.170, loaded lazily so other pages
+    do not download Three.js): the line built from its saved layout (machines, buffers, conveyors
+    from the designer's nodes and edges); machines coloured by state with the cause tokens (waiting
+    machines muted and see-through); queued units as one instanced mesh stacked in front of each
+    machine (up to 12 shown); the bottleneck with an orange ring that breathes only while playing
+    and not under reduced motion; click a machine for its inspector; orbit, pan and zoom.
+    Colours come from the CSS tokens and follow the theme switch. Without WebGL the view says so,
+    and the machine list below the scene (also the keyboard and screen-reader way in) still shows
+    every state and queue.
+  - One playback clock per page drives the twin, the timeline and the KPI tiles: play, pause,
+    back to start, a time slider and 60×/300×/1200× speed. When a run of the watched line
+    computes its first replication (`sim:tick`), the view switches to it and plays live with the
+    LIVE indicator; progress of a run on the line is shown while it runs.
+  - Command Center (`/`, SYNOPSIS 11.3): status bar (line, run, simulated time, live state); KPI
+    tiles for throughput (± half-width), simulated OEE (A × P × Q), the current bottleneck (the
+    primary one when not playing; glows while playing) and reject rate; the twin as the largest
+    tile with a full-screen link and the inspector; an insight card (the disruption that held the
+    bottleneck longest, a stand-in for the AI card of module 09); a live event feed of the last
+    simulated hour (incidents with rework sends grouped, and bottleneck shifts); the
+    cause-coloured bottleneck timeline (click a block to jump there).
+  - 3D Factory (`/factory-3d?line=&run=`): the twin full height with floating playback controls,
+    line and run pickers, and the machine inspector.
+  - Loading, empty (no lines; a line without a finished run is shown idle) and error states; the
+    page heading stays in every state.
+- Tests: shared 33, server 159 (playback frames, totals and incidents, same shape as the live
+  tick, plant scoping), client 129 (twin helpers, Command Center KPIs including the OEE formula,
+  seeking moves bottleneck, machine states and feed, the inspector, live play from ticks,
+  empty and idle states, the 3D Factory controls). Three flaky older tests were fixed (they read
+  the page before it finished loading). E2E unchanged.
+- Browser checks (throwaway Playwright script, 1440 px, seeded data, WebGL through SwiftShader,
+  a screenshot per step, deleted afterwards). All pass:
+  1. Before any run the Command Center shows Line A idle in 3D.
+  2. A run started from Simulation Runs in another tab plays live in the Command Center (LIVE
+     badge; about 36–59 fps in the software renderer).
+  3. After it finishes: throughput 2,159 units/h ± 65, OEE 88.1% (A 98% × P 92% × Q 98%), reject
+     rate 0.8%, bottleneck M05 Packer; insight and timeline shown.
+  4. Seeking into the M02 breakdown (06:17:25): the bottleneck tile shows M02, the twin shows M02
+     in breakdown with the others blocked or starved, and the feed lists the breakdown and the
+     shift.
+  5. Clicking M02 in the 3D scene opens its inspector (state, queue, utilisation, output,
+     rejects, time in each state, bottleneck share).
+  6. 3D Factory replays the run.
+  7. The light theme renders the scene with the light tokens.
+  8. The operator role sees the Command Center.
+
+  The review found and fixed: waiting machines and the buffer were nearly black on the dark
+  theme; the bottleneck ring was too faint; "92% of the shift at M05" under a different current
+  bottleneck now reads "Primary M05: 92% of the shift"; 3D labels showed through the inspector.
+
+**How to run**
+
+1. `npm install` (adds `three`, `@react-three/fiber`, `@react-three/drei`).
+2. `npm run dev`, run a simulation, then open the Command Center (`/`) or 3D Factory. Start a run
+   while the Command Center is open to watch it arrive live.
+3. `npm run check`; `docker compose up -d mongo`, then `npm run e2e`.
+
+**Known gaps**
+
+- OEE here is simulated at the constraint from run results; shift OEE from real production data
+  is module 12.
+- The insight card is derived from the bottleneck analysis; verified AI suggestions are module
+  09 (TODO in `CommandCenter.jsx`).
+- Frames are per simulated minute (replication 0); the twin does not animate individual units
+  moving along conveyors. At most 12 queued units are drawn per machine (the list shows the
+  number).
+- Role home screens other than the Command Center (operator, QC, maintenance) are not built yet.
+- `npm run e2e` has still not been run on this computer (no Docker or `apps/server/.env`).

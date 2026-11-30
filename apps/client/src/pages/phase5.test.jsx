@@ -346,6 +346,8 @@ describe('scenario manager', () => {
     const user = userEvent.setup();
     const { router } = renderApp('/simulation-runs/scenarios');
     const table = await screen.findByRole('table', { name: 'Scenarios' });
+    // The table first renders skeleton rows; wait for the data.
+    await within(table).findByText('Scenario 2');
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows[0]).toHaveTextContent('Line A baseline');
     expect(rows[1]).toHaveTextContent('Scenario 2');
