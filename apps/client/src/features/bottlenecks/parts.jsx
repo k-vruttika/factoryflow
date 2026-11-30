@@ -355,6 +355,10 @@ function sourceLink(source, lineId) {
   if (source.model === 'Machine') return `/line-designer/${source.record?.lineId ?? lineId}`;
   if (source.model === 'Product') return `/products/${source.id}`;
   if (source.model === 'Batch') return `/orders-schedule?line=${source.record?.lineId ?? lineId}`;
+  if (source.model === 'WorkOrder') return `/maintenance?wo=${source.id}`;
+  if (source.model === 'QcInspection' && source.record?.batchId) {
+    return `/trace/${source.record.batchId}`;
+  }
   return null;
 }
 
@@ -362,6 +366,16 @@ const SOURCE_LINK_TEXT = {
   Machine: 'Open in Line Designer',
   Product: 'Open product',
   Batch: 'Open in the schedule',
+  WorkOrder: 'Open the work order',
+  QcInspection: 'Trace the batch',
+};
+
+const SOURCE_MODEL_LABELS = {
+  Machine: 'Machine',
+  Product: 'Product',
+  Batch: 'Batch',
+  WorkOrder: 'Work order',
+  QcInspection: 'QC inspection',
 };
 
 function EvidenceList({ shift, stations }) {
@@ -460,7 +474,9 @@ export function ShiftDrawer({ shiftId, onClose, stations }) {
             </h3>
             {shift.source ? (
               <div className="rounded border p-3 text-sm">
-                <p className="text-2xs text-muted">{shift.source.model}</p>
+                <p className="text-2xs text-muted">
+                  {SOURCE_MODEL_LABELS[shift.source.model] ?? shift.source.model}
+                </p>
                 <p className="font-medium">{shift.source.label}</p>
                 {shift.source.exists === false && (
                   <p className="mt-1 text-2xs text-muted">This record no longer exists.</p>
@@ -474,7 +490,6 @@ export function ShiftDrawer({ shiftId, onClose, stations }) {
             ) : (
               <p className="text-sm text-muted">No linked record.</p>
             )}
-            {/* TODO(module 10, 15, 16): link batches, QC inspections and work orders. */}
           </section>
           <Button variant="secondary" size="sm" onClick={onClose}>
             Close

@@ -1174,3 +1174,34 @@ See README.md. In short: `npm install`, create `apps/server/.env` from `.env.exa
 - A fix only changes machine parameters and buffers; batch order and rework routes are not
   part of a fix.
 - Chat answers are plain text (no charts or links in answers).
+
+## Phase 13 — MVP loose ends
+
+**Built**
+
+- Command palette record search: `GET /search?q=` (2–60 characters, matched literally) finds
+  machines, batches, orders, products, scenarios and work orders in the caller's plant scope.
+  It returns at most five of each, and each type only for roles that can open its page. Ctrl+K
+  shows them under "Records" (debounced, the top record highlighted so Enter opens it).
+- Delete guards (409 with counts in `details`): a machine with open work orders; a product used
+  by production orders; a plant that still has orders, inventory items or work orders.
+- Shift records link to real records (module 06 sourceRef): a breakdown shift links to the
+  latest breakdown work order of that machine, and a rework shift to the latest failed QC
+  inspection on the line. Otherwise it links to the machine as before. The shift drawer opens
+  the work order (Maintenance) or traces the batch.
+- Removed stale TODOs and the unused page placeholder (every page is built).
+- Made the Phase 9 "two stations on the same unit" test deterministic. A failing result that
+  landed first made the passing one a legitimate rework re-inspection; both stations now send
+  a pass.
+- Tests: server 211 (search scope, roles and literal matching, the three delete guards, record
+  links), client 174 (palette search, Enter opens the top record).
+- Browser checks (throwaway script, 1440 px, seeded data). All 3 pass: Ctrl+K finds orders,
+  the product and a machine, and Enter opens the top record; deleting a product in use is
+  refused with the reason; a breakdown shift opens its work order in Maintenance. The review
+  found and fixed: when records arrived, the palette kept a loose page match highlighted, so
+  Enter opened the wrong page.
+
+**Known gaps**
+
+- A simulated breakdown links to the machine's latest real breakdown work order, not to one
+  created by the simulation (simulations do not create work orders).

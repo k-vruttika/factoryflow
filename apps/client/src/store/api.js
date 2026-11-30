@@ -40,6 +40,12 @@ export const baseApi = createApi({
         response.status === 503 && response.data?.status ? response.data : response,
     }),
 
+    /** Command palette record search (GET /search). */
+    searchRecords: build.query({
+      query: (q) => ({ url: '/search', params: { q } }),
+      keepUnusedDataFor: 30,
+    }),
+
     // ---- auth ----
     login: build.mutation({
       query: (body) => ({ url: '/auth/login', method: 'POST', body }),
@@ -147,6 +153,7 @@ function clean(params) {
 
 export const {
   useGetHealthQuery,
+  useSearchRecordsQuery,
   useLoginMutation,
   useRestoreSessionMutation,
   useLogoutMutation,

@@ -8,11 +8,11 @@ import {
   nextMachineCode,
   updateMachineSchema,
 } from '@factoryflow/shared';
-import { notFound } from '../errors.js';
+import { conflict, notFound } from '../errors.js';
 import { containsRegex, paginate } from '../lib/pagination.js';
 import { plantScope, requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { Line, Machine, toMachineDto } from '../models/index.js';
+import { Line, Machine, WorkOrder, toMachineDto } from '../models/index.js';
 import { commitLine, nextFreeSpot } from '../services/lines.js';
 
 export const MACHINES_MOUNT = '/machines';
@@ -109,7 +109,16 @@ export function createMachinesRouter({ config }) {
     const { id } = req.valid.params;
     const machine = await Machine.scoped(req.plantScope).findById(id).lean();
     if (!machine) throw notFound('Machine not found');
-    // TODO(Phase 11): refuse while open work orders reference this machine.
+    const openOrders = await WorkOrder.countDocuments({
+      machineId: id,
+      status: { $nin: ['done', 'cancelled'] },
+    });
+    if (openOrders > 0) {
+      throw conflict(
+        `Close or cancel the ${openOrders} open work order(s) of this machine before removing it`,
+        { workOrders: openOrders },
+      );
+    }
     const line = await commitLine(req, machine.lineId, {
       build: (design) => {
         const { edges } = design.layout;

@@ -10,12 +10,18 @@ import {
   productListQuerySchema,
   updateProductSchema,
 } from '@factoryflow/shared';
-import { AppError, badRequest, notFound } from '../errors.js';
+import { AppError, badRequest, conflict, notFound } from '../errors.js';
 import { deleteFile, openFile, putFile, sniffImageType } from '../lib/gridfs.js';
 import { containsRegex, paginate } from '../lib/pagination.js';
 import { plantScope, requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { PRODUCT_MODELS, Product, productFields, toProductDto } from '../models/index.js';
+import {
+  PRODUCT_MODELS,
+  Product,
+  ProductionOrder,
+  productFields,
+  toProductDto,
+} from '../models/index.js';
 import { diff, writeAudit } from '../services/audit.js';
 
 export const PRODUCTS_MOUNT = '/products';
@@ -129,7 +135,13 @@ export function createProductsRouter({ config }) {
 
   router.delete('/:id', canEdit, validate({ params: idParamsSchema }), async (req, res) => {
     const product = await findOwn(req);
-    // TODO(Phase 10): refuse while production orders reference this product.
+    const orders = await ProductionOrder.countDocuments({ productId: product._id });
+    if (orders > 0) {
+      throw conflict(
+        `${orders} production order(s) use this product; it cannot be deleted while they exist`,
+        { orders },
+      );
+    }
     await mongoose.connection.transaction(async (session) => {
       await Product.deleteOne({ _id: product._id }, { session });
       await audited(

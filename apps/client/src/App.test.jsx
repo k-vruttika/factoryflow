@@ -5,24 +5,6 @@ import { pages } from './app/pages.js';
 import { apiError, jsonResponse, makeUser, mockApi, renderApp } from './test/utils.jsx';
 
 const admin = makeUser('admin');
-// Built pages have their own tests; the rest are still placeholders.
-const BUILT = [
-  'admin-audit',
-  'ai-analysis',
-  'bottleneck-intelligence',
-  'command-center',
-  'factory-3d',
-  'inventory',
-  'maintenance',
-  'oee-analytics',
-  'orders-schedule',
-  'qc-station',
-  'line-designer',
-  'products',
-  'reports',
-  'simulation-runs',
-];
-const placeholderPages = pages.filter((p) => !BUILT.includes(p.id));
 
 beforeEach(() => {
   mockApi({}, { user: admin });
@@ -34,15 +16,6 @@ test('the sidebar links to all 14 pages for an admin', async () => {
   expect(within(nav).getAllByRole('link')).toHaveLength(14);
   expect(pages).toHaveLength(14);
 });
-
-test.each(placeholderPages)(
-  '$title route renders its placeholder',
-  async ({ path, title, concept }) => {
-    renderApp(path);
-    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
-    expect(screen.getByText(`Planned: ${concept}.`)).toBeInTheDocument();
-  },
-);
 
 test('the design system page renders at /dev/ui in both themes', async () => {
   renderApp('/dev/ui');

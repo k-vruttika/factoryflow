@@ -88,6 +88,7 @@ import {
   aiSuggestionSchema,
   createSuggestionsSchema,
   suggestionListQuerySchema,
+  searchQuerySchema,
 } from '@factoryflow/shared';
 import { REFRESH_COOKIE } from './services/sessions.js';
 
@@ -234,6 +235,13 @@ function aiPaths() {
         description:
           'Needs runSimulations. Fixes for the shift cause given, or the run biggest disruption. A fix may only change fields that address the cause, within realistic bounds; others are returned in dropped with the reasons. Gains are unknown until verified.',
         errors: { ...nf, 409: 'The run has not finished', 502: 'The AI provider failed' },
+      }),
+    },
+    '/search': {
+      get: op('Platform', 'Search records (command palette)', {
+        query: searchQuerySchema,
+        description:
+          'Machines, batches, orders, products, scenarios and work orders in your plant scope, at most five of each; each type only for roles that can open its page. Items: { type, id, label, detail, path }.',
       }),
     },
     '/ai/suggestions/{id}': {

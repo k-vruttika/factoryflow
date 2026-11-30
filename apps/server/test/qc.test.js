@@ -222,9 +222,12 @@ describe('QC inspections', () => {
 
   test('two stations on the same unit at once: one wins', async () => {
     const { batchId } = await newBatch();
+    // Both stations pass the unit, so the second is refused whether the requests overlap (the
+    // unique attempt index) or not ("already passed"). With a fail and a pass, a fail that lands
+    // first would make the pass a legitimate rework re-inspection.
     const results = await Promise.all([
       as('qc').post('/api/v1/qc/inspections', unit(batchId, 'R-1')),
-      as('qc').post('/api/v1/qc/inspections', unit(batchId, 'R-1', BAD)),
+      as('qc').post('/api/v1/qc/inspections', unit(batchId, 'R-1')),
     ]);
     expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
     expect(await QcInspection.countDocuments({ batchId, unitId: 'R-1' })).toBe(1);

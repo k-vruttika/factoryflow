@@ -4,7 +4,13 @@ import { ACTIVE_RUN_STATUSES, RUN_STATUSES, SOCKET_EVENTS } from '@factoryflow/s
 import { conflict, notFound } from '../errors.js';
 import { BottleneckShift, RunEvent, Scenario, SimulationRun, jobKeyOf } from '../models/index.js';
 import { publishToLine, publishToPlant } from '../realtime/bus.js';
-import { announceShifts, buildShiftDocs, replaceShifts, runBottleneckSummary } from './analysis.js';
+import {
+  announceShifts,
+  buildShiftDocs,
+  linkRecords,
+  replaceShifts,
+  runBottleneckSummary,
+} from './analysis.js';
 import { SimulationCancelled, SimulationInputError } from '../jobs/sim-pool.js';
 
 const PROGRESS_WRITE_MS = 250;
@@ -156,7 +162,7 @@ export async function processRun({ job, pool, local, logger, maxRetries }) {
     if (ctrl.signal.aborted) return;
     await replaceRunEvents(run, buildRunEvents(run, result.first));
     const bottleneck = result.bottleneck ? runBottleneckSummary(run, result.bottleneck) : null;
-    await replaceShifts(run._id, buildShiftDocs(run, result.bottleneck));
+    await replaceShifts(run._id, await linkRecords(run, buildShiftDocs(run, result.bottleneck)));
     const kpis = Object.fromEntries(Object.entries(result.kpis).map(([k, s]) => [k, s.mean]));
     const saved = await SimulationRun.updateOne(mine, {
       $set: {

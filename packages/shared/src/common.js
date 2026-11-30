@@ -23,4 +23,9 @@ export const sortSchema = (fields) =>
 export const listResponseSchema = (item) =>
   z.object({ data: z.array(item), nextCursor: z.string().nullable() });
 
+/** GET /search?q= : the command palette's record search. */
+export const searchQuerySchema = z.object({
+  q: z.string().trim().min(2, 'Type at least 2 characters').max(60),
+});
+
 export const isoDateSchema = z.iso.datetime({ offset: true });

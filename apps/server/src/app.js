@@ -46,6 +46,7 @@ import {
 } from './routes/inventory.js';
 import { createJobQueue } from './jobs/queue.js';
 import { AI_MOUNT, createAiRouter } from './routes/ai.js';
+import { SEARCH_MOUNT, createSearchRouter } from './routes/search.js';
 import { createAiAdapter } from './services/ai/adapters.js';
 import { createDocsRouter } from './routes/docs.js';
 import { buildOpenApiSpec } from './openapi.js';
@@ -116,6 +117,7 @@ export function createApp({
   app.use(`${API_PREFIX}${ANALYTICS_MOUNT}`, createAnalyticsRouter({ config }));
   app.use(`${API_PREFIX}${REPORTS_MOUNT}`, createReportsRouter({ config }));
   app.use(`${API_PREFIX}${AUDIT_MOUNT}`, createAuditRouter({ config }));
+  app.use(`${API_PREFIX}${SEARCH_MOUNT}`, createSearchRouter({ config }));
   app.use(`${API_PREFIX}${AI_MOUNT}`, createAiRouter({ config, jobs, ai, limiters }));
 
   app.use(notFoundHandler);

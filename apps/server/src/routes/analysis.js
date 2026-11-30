@@ -21,7 +21,8 @@ const PLAYBACK_EVENT_LIMIT = 5000;
 /** A run's analysis carries at most this many shifts; the list endpoint pages through more. */
 const RUN_SHIFT_LIMIT = 500;
 
-const SOURCE_FIELDS = 'code name type lineId sku productName quantity orderId start end status';
+const SOURCE_FIELDS =
+  'code name type lineId sku productName quantity orderId start end status title machineCode kind batchId batchCode unitId failed result inspectedAt';
 
 /**
  * Cause-attributed bottleneck analysis (module 06). Read-only; needs viewDashboards.

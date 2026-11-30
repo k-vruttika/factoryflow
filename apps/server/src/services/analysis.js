@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { SOCKET_EVENTS, describeShift } from '@factoryflow/shared';
-import { BottleneckShift, toShiftDto } from '../models/index.js';
+import { BottleneckShift, QcInspection, WorkOrder, toShiftDto } from '../models/index.js';
 import { publishToPlant } from '../realtime/bus.js';
 
 /** Live events for the first shifts only; clients reload the full list after `detected`. */
@@ -43,7 +43,6 @@ function sourceOf(shift, config, machines) {
   }
   if (shift.cause === 'rework' && ev?.type === 'rework') return machineRef(ev.fromMachineId);
   // Breakdown and normal processing: the bottleneck machine itself.
-  // TODO(module 16, maintenance): link a breakdown to its auto-created work order.
   return machineRef(shift.toId);
 }
 
@@ -98,6 +97,59 @@ export function runBottleneckSummary(run, bottleneck) {
       causes: roundCauses(iv.causes),
     })),
   };
+}
+
+/**
+ * Link shifts to the plant's real records where they exist (module 06 sourceRef): a breakdown
+ * to the latest breakdown work order of that machine (module 16), a rework load to the latest
+ * failed QC inspection on the line (module 15). Without such a record the machine stays.
+ */
+export async function linkRecords(run, docs) {
+  const breakdownIds = [
+    ...new Set(docs.filter((d) => d.cause === 'breakdown').map((d) => d.to.id)),
+  ].filter(isObjectId);
+  const [orders, inspection] = await Promise.all([
+    breakdownIds.length
+      ? WorkOrder.find(
+          { plantId: run.plantId, kind: 'breakdown', machineId: { $in: breakdownIds } },
+          { code: 1, title: 1, machineId: 1 },
+        )
+          .sort({ createdAt: -1 })
+          .lean()
+      : [],
+    docs.some((d) => d.cause === 'rework')
+      ? QcInspection.findOne(
+          { plantId: run.plantId, lineId: run.lineId, result: { $ne: 'pass' } },
+          { batchCode: 1, unitId: 1, failed: 1 },
+        )
+          .sort({ inspectedAt: -1 })
+          .lean()
+      : null,
+  ]);
+  const latestOrder = new Map();
+  for (const o of orders) {
+    if (!latestOrder.has(String(o.machineId))) latestOrder.set(String(o.machineId), o);
+  }
+  return docs.map((d) => {
+    const order = d.cause === 'breakdown' ? latestOrder.get(d.to.id) : null;
+    if (order) {
+      return {
+        ...d,
+        source: { model: 'WorkOrder', id: order._id, label: `${order.code} ${order.title}` },
+      };
+    }
+    if (d.cause === 'rework' && inspection) {
+      return {
+        ...d,
+        source: {
+          model: 'QcInspection',
+          id: inspection._id,
+          label: `QC ${inspection.batchCode} unit ${inspection.unitId}: ${inspection.failed.join(', ') || 'failed'}`,
+        },
+      };
+    }
+    return d;
+  });
 }
 
 export async function replaceShifts(runId, docs) {

@@ -11,7 +11,16 @@ import { conflict, notFound } from '../errors.js';
 import { containsRegex, paginate } from '../lib/pagination.js';
 import { plantScope, requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { Line, Plant, Product, User, toPlantDto } from '../models/index.js';
+import {
+  InventoryItem,
+  Line,
+  Plant,
+  Product,
+  ProductionOrder,
+  User,
+  WorkOrder,
+  toPlantDto,
+} from '../models/index.js';
 import { diff, writeAudit } from '../services/audit.js';
 
 export const PLANTS_MOUNT = '/plants';
@@ -122,7 +131,17 @@ export function createPlantsRouter({ config }) {
         products,
       });
     }
-    // TODO(Phase 10+): also refuse while orders or other plant-owned data exist.
+    const [orders, items, workOrders] = await Promise.all([
+      ProductionOrder.countDocuments({ plantId: plant._id }),
+      InventoryItem.countDocuments({ plantId: plant._id }),
+      WorkOrder.countDocuments({ plantId: plant._id }),
+    ]);
+    if (orders + items + workOrders > 0) {
+      throw conflict(
+        `This plant still has ${orders} order(s), ${items} inventory item(s) and ${workOrders} work order(s)`,
+        { orders, inventoryItems: items, workOrders },
+      );
+    }
     await mongoose.connection.transaction(async (session) => {
       await Plant.deleteOne({ _id: plant._id }, { session });
       await writeAudit(

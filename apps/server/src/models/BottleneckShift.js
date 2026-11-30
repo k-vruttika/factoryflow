@@ -70,16 +70,35 @@ function sourceDto(source) {
       record:
         source.model === 'Machine'
           ? { code: doc.code, name: doc.name, type: doc.type, lineId: String(doc.lineId) }
-          : source.model === 'Batch'
+          : source.model === 'WorkOrder'
             ? {
                 code: doc.code,
-                productName: doc.productName,
-                quantity: doc.quantity,
-                orderId: String(doc.orderId),
-                lineId: String(doc.lineId),
+                title: doc.title,
                 status: doc.status,
+                kind: doc.kind,
+                machineCode: doc.machineCode,
+                lineId: String(doc.lineId),
               }
-            : { name: doc.name, type: doc.type, sku: doc.sku ?? null },
+            : source.model === 'QcInspection'
+              ? {
+                  batchId: String(doc.batchId),
+                  batchCode: doc.batchCode,
+                  unitId: doc.unitId,
+                  failed: doc.failed,
+                  result: doc.result,
+                  inspectedAt: doc.inspectedAt,
+                  lineId: String(doc.lineId),
+                }
+              : source.model === 'Batch'
+                ? {
+                    code: doc.code,
+                    productName: doc.productName,
+                    quantity: doc.quantity,
+                    orderId: String(doc.orderId),
+                    lineId: String(doc.lineId),
+                    status: doc.status,
+                  }
+                : { name: doc.name, type: doc.type, sku: doc.sku ?? null },
     }),
     exists: doc ? true : source.id ? null : false,
   };

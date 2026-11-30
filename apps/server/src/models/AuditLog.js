@@ -5,7 +5,6 @@ const { Schema } = mongoose;
 
 /**
  * Append-only record of configuration changes (SYNOPSIS 10.1, 12).
- * TODO(Phase 10): GET /audit with cursor pagination, filters, text search and the diff view.
  */
 const auditLogSchema = new Schema(
   {
