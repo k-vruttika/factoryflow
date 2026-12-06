@@ -18,6 +18,8 @@ import { LinePicker } from '../features/twin/pickers.jsx';
 import { EventFeed, LiveBadge, MachineInspector, PlaybackBar } from '../features/twin/parts.jsx';
 import { TwinView } from '../features/twin/TwinView.jsx';
 import { useTwin } from '../features/twin/useTwin.js';
+import { PageTitle } from '../layout/PageTitle.jsx';
+import { GettingStarted } from '../features/onboarding/GettingStarted.jsx';
 
 /**
  * Where disruptions hurt most in this run: the machine and cause whose shifts held the
@@ -44,7 +46,7 @@ function InsightCard({ analysis }) {
   return (
     <Panel
       title="Insight"
-      subtitle="From this run's bottleneck analysis"
+      info="From this run's bottleneck analysis"
       actions={<Sparkles className="h-4 w-4 text-muted" aria-hidden="true" />}
     >
       {top ? (
@@ -88,7 +90,7 @@ function InsightCard({ analysis }) {
 function Page({ title, children }) {
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">{title}</h1>
+      <PageTitle pageId="command-center">{title}</PageTitle>
       {children}
     </div>
   );
@@ -110,7 +112,7 @@ export default function CommandCenter() {
   if (twin.linesLoading) {
     return (
       <div className="space-y-4" role="status" aria-label="Loading Command Center">
-        <h1 className="text-2xl font-bold">Command Center</h1>
+        <PageTitle pageId="command-center">Command Center</PageTitle>
         <div className="grid grid-cols-4 gap-4">
           {[0, 1, 2, 3].map((i) => (
             <KpiTile key={i} label="…" loading />
@@ -132,6 +134,7 @@ export default function CommandCenter() {
   if (twin.lines.length === 0) {
     return (
       <Page title="Command Center">
+        <GettingStarted lineCount={0} />
         <Panel>
           <EmptyState
             icon={Boxes}
@@ -155,7 +158,9 @@ export default function CommandCenter() {
     <div className="space-y-4">
       {/* 1. What is happening? */}
       <header className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-md border bg-surface px-4 py-2.5">
-        <h1 className="text-lg font-bold">Command Center</h1>
+        <PageTitle pageId="command-center" className="text-lg">
+          Command Center
+        </PageTitle>
         <LinePicker
           lines={twin.lines}
           value={twin.lineId}
@@ -183,6 +188,8 @@ export default function CommandCenter() {
           )}
         </div>
       </header>
+
+      <GettingStarted lineCount={twin.lines.length} />
 
       {/* 2. How is it performing? */}
       <div className="grid grid-cols-4 gap-4">
@@ -284,7 +291,7 @@ export default function CommandCenter() {
         )}
         <div className="space-y-4">
           <InsightCard analysis={analysis} />
-          <Panel title="Live event feed" subtitle="The last simulated hour before the playhead">
+          <Panel title="Live event feed" info="The last simulated hour before the playhead">
             <EventFeed
               events={twin.playback?.events}
               shifts={analysis?.shifts}

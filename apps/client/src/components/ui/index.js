@@ -13,6 +13,7 @@ export { Drawer } from './Drawer.jsx';
 export { Tabs, TabsList, TabsTrigger, TabsContent } from './Tabs.jsx';
 export { ToastProvider, useToast } from './Toast.jsx';
 export { Tooltip, TooltipProvider } from './Tooltip.jsx';
+export { InfoTip } from './InfoTip.jsx';
 export {
   CheckboxField,
   Form,

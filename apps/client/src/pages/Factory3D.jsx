@@ -6,13 +6,14 @@ import { LineRunPicker, LinePicker } from '../features/twin/pickers.jsx';
 import { LiveBadge, MachineInspector, PlaybackBar } from '../features/twin/parts.jsx';
 import { TwinView } from '../features/twin/TwinView.jsx';
 import { useTwin } from '../features/twin/useTwin.js';
+import { PageTitle } from '../layout/PageTitle.jsx';
 
 /** /factory-3d?line=&run=: the full-screen twin with floating controls and an inspector. */
 /** Page heading kept in loading, empty and error states. */
 function Page({ title, children }) {
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">{title}</h1>
+      <PageTitle pageId="factory-3d">{title}</PageTitle>
       {children}
     </div>
   );
@@ -60,7 +61,7 @@ export default function Factory3D() {
   return (
     <div className="flex h-[calc(100vh-7.5rem)] min-h-[34rem] flex-col gap-3">
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold">3D Factory</h1>
+        <PageTitle pageId="factory-3d">3D Factory</PageTitle>
         <LiveBadge on={twin.liveOn} />
         {twin.progress && (
           <span className="text-sm text-muted" role="status">

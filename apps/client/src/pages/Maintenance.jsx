@@ -18,6 +18,7 @@ import {
 } from '../components/ui';
 import { formatDateTime } from '../lib/format.js';
 import { errorMessage } from '../store/api.js';
+import { PageTitle } from '../layout/PageTitle.jsx';
 import {
   useGetBoardQuery,
   useGetMachineStatusQuery,
@@ -112,7 +113,7 @@ function BoardTab({ selectedId, onSelect }) {
           />
         )}
       </div>
-      <Panel title="Technicians" subtitle="Open work each">
+      <Panel title="Technicians" info="Open work each">
         {techs.isLoading ? (
           <Skeleton className="h-24" />
         ) : technicians.length === 0 ? (
@@ -332,7 +333,7 @@ export default function Maintenance() {
     );
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Maintenance</h1>
+      <PageTitle pageId="maintenance">Maintenance</PageTitle>
       <Tabs value={tab} onValueChange={(v) => set({ tab: v === 'board' ? null : v, wo: null })}>
         <TabsList aria-label="Maintenance">
           <TabsTrigger value="board">Work orders</TabsTrigger>

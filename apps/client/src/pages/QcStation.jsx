@@ -16,6 +16,7 @@ import { useQcLanguage } from '../features/qc/i18n.js';
 import { useQcSync } from '../features/qc/useQcSync.js';
 import { LinePicker } from '../features/twin/pickers.jsx';
 import { inputClass } from '../features/line-designer/parts.jsx';
+import { PageTitle } from '../layout/PageTitle.jsx';
 
 const RESULT_TONE = { pass: 'good', rework: 'rework', scrap: 'bottleneck' };
 const pct = (x) => `${(x * 100).toFixed(1)}%`;
@@ -357,7 +358,7 @@ export default function QcStation() {
 
   const header = (
     <header className="flex flex-wrap items-center gap-3">
-      <h1 className="text-2xl font-bold">{t('title')}</h1>
+      <PageTitle pageId="qc-station">{t('title')}</PageTitle>
       <Badge tone={sync.online ? 'good' : 'bottleneck'} className="gap-1.5" role="status">
         {sync.online ? (
           <Wifi className="h-3 w-3" aria-hidden="true" />

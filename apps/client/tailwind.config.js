@@ -8,7 +8,7 @@ export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     // 760px is where the sidebar turns into a top bar.
-    screens: { sm: '640px', nav: '760px', lg: '1024px', xl: '1280px' },
+    screens: { sm: '640px', nav: '760px', lg: '1024px', xl: '1280px', '2xl': '1440px' },
     extend: {
       colors: {
         bg: token('bg'),

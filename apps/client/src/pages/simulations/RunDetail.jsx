@@ -244,7 +244,7 @@ export default function RunDetail() {
       {active && (
         <Panel
           title="In progress"
-          subtitle="Running in a background worker; this page updates every second"
+          info="Running in a background worker; this page updates every second"
         >
           <RunProgress run={run} />
         </Panel>
@@ -272,7 +272,7 @@ export default function RunDetail() {
           </section>
           <Panel
             title="Machines"
-            subtitle="Means over the replications; utilisation is processing plus rework time"
+            info="Means over the replications; utilisation is processing plus rework time"
             actions={<StateLegend />}
             padded={false}
           >

@@ -258,7 +258,7 @@ export default function Trace() {
         />
       </Panel>
 
-      <Panel title="Packaging used" subtitle="From the stock ledger of the order">
+      <Panel title="Packaging used" info="From the stock ledger of the order">
         <DataTable
           caption="Packaging movements"
           columns={packColumns}

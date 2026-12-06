@@ -139,7 +139,7 @@ export default function CompareRuns() {
         <h1 className="text-2xl font-bold">Compare runs</h1>
         <SimNav />
       </div>
-      <Panel title="Runs" subtitle="Up to three finished runs; the first one is the baseline">
+      <Panel title="Runs" info="Up to three finished runs; the first one is the baseline">
         <div className="grid grid-cols-3 gap-3">
           {slots.map((value, i) => (
             <RunPicker
@@ -177,7 +177,7 @@ export default function CompareRuns() {
         <>
           <Panel
             title="Key figures"
-            subtitle="Mean ± 95% half-width. Overlapping intervals are within the noise of the replications."
+            info="Mean ± 95% half-width. Overlapping intervals are within the noise of the replications."
             padded={false}
           >
             <div className="overflow-x-auto">
@@ -235,7 +235,7 @@ export default function CompareRuns() {
           <div className="grid grid-cols-2 gap-4">
             <Panel
               title="Machine utilisation"
-              subtitle="Processing plus rework, % of the shift"
+              info="Processing plus rework, % of the shift"
               padded={false}
             >
               <table className="w-full text-sm">
@@ -273,7 +273,7 @@ export default function CompareRuns() {
             </Panel>
             <Panel
               title="What differs from the baseline"
-              subtitle="Scenario configuration and run settings"
+              info="Scenario configuration and run settings"
             >
               <div className="space-y-4">
                 {runs.slice(1).map((r, k) => {

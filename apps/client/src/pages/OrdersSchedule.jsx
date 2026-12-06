@@ -39,6 +39,7 @@ import {
   ShortageModal,
 } from '../features/planning/orders.jsx';
 import { inputClass } from '../features/line-designer/parts.jsx';
+import { PageTitle } from '../layout/PageTitle.jsx';
 
 function ScheduleTab({ lineId, lines, onLine }) {
   const navigate = useNavigate();
@@ -424,7 +425,7 @@ export default function OrdersSchedule() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Orders and Schedule</h1>
+      <PageTitle pageId="orders-schedule">Orders and Schedule</PageTitle>
       <Tabs value={tab} onValueChange={(v) => set({ tab: v === 'schedule' ? null : v })}>
         <TabsList aria-label="Orders and Schedule">
           <TabsTrigger value="schedule">Schedule</TabsTrigger>

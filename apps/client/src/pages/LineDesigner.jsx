@@ -24,6 +24,7 @@ import {
   useListLinesInfiniteQuery,
 } from '../store/factoryApi.js';
 import { FormError } from './auth/AuthLayout.jsx';
+import { PageTitle } from '../layout/PageTitle.jsx';
 
 function useDebounced(value, ms = 300) {
   const [debounced, setDebounced] = useState(value);
@@ -191,7 +192,7 @@ export default function LineDesigner() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Line Designer</h1>
+        <PageTitle pageId="line-designer">Line Designer</PageTitle>
         {canEdit && (
           <Button onClick={() => setCreating(true)}>
             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -201,7 +202,7 @@ export default function LineDesigner() {
       </div>
       <Panel
         title="Lines"
-        subtitle="Production lines of your plant, machines in flow order"
+        info="Production lines of your plant, machines in flow order"
         actions={
           <label className="relative block">
             <span className="sr-only">Search lines</span>

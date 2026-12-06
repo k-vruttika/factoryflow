@@ -41,6 +41,7 @@ import {
 } from '../store/simulationApi.js';
 import { FormError } from './auth/AuthLayout.jsx';
 import { useLivePolling } from '../realtime/client.js';
+import { PageTitle } from '../layout/PageTitle.jsx';
 
 export const MAX_COMPARE = 3;
 
@@ -350,7 +351,7 @@ function RecentRuns({ selected, onToggle }) {
     {
       key: 'createdAt',
       header: 'Queued',
-      nowrap: true,
+      // May wrap (date, then time) so the table fits beside the run console.
       sortable: true,
       render: (run) => (
         <span className="font-mono text-xs" title={run.createdBy?.name}>
@@ -363,7 +364,7 @@ function RecentRuns({ selected, onToggle }) {
   return (
     <Panel
       title="Recent runs"
-      subtitle={`Tick up to ${MAX_COMPARE} finished runs to compare them side by side`}
+      info={`Tick up to ${MAX_COMPARE} finished runs to compare them side by side`}
       padded={false}
       actions={
         <Button
@@ -417,12 +418,12 @@ export default function SimulationRuns() {
   return (
     <div className="space-y-4">
       <div className="space-y-3">
-        <h1 className="text-2xl font-bold">Simulation Runs</h1>
+        <PageTitle pageId="simulation-runs">Simulation Runs</PageTitle>
         <SimNav />
       </div>
       <div className="grid grid-cols-[22rem_minmax(0,1fr)] items-start gap-4">
         <div className="space-y-4">
-          <Panel title="Run console" subtitle="Monte Carlo replications in the background">
+          <Panel title="Run console" info="Monte Carlo replications in the background">
             {scenarios.isLoading ? (
               <Skeleton label="Loading scenarios" className="h-72" />
             ) : scenarios.error ? (

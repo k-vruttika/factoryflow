@@ -88,7 +88,7 @@ export function PredictionPanel({ run }) {
     return (
       <Panel
         title="Prediction"
-        subtitle="Which machine becomes the bottleneck next, and why"
+        info="Which machine becomes the bottleneck next, and why"
         actions={actions}
       >
         <EmptyState

@@ -23,6 +23,7 @@ import {
   SelectField,
   TextField,
   useToast,
+  InfoTip,
 } from '../components/ui';
 import { canAccess } from '../auth/access.js';
 import { useCurrentUser } from '../auth/hooks.js';
@@ -35,6 +36,7 @@ import {
   useSendWeeklyReportsMutation,
 } from '../store/analyticsApi.js';
 import { useListLinesInfiniteQuery } from '../store/factoryApi.js';
+import { PageTitle } from '../layout/PageTitle.jsx';
 
 const size = (bytes) =>
   bytes >= 1_048_576
@@ -158,8 +160,12 @@ export default function Reports() {
   return (
     <div className="space-y-4">
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold">Reports</h1>
-        <div className="ml-auto flex gap-2">
+        <PageTitle pageId="reports">Reports</PageTitle>
+        <div className="ml-auto flex items-center gap-2">
+          <InfoTip label="weekly reports">
+            Every Monday at 08:00 the OEE report of the week before goes to each plant manager by
+            email, as PDF and Excel. Reports made here or by the weekly email are kept below.
+          </InfoTip>
           {canSend && (
             <Button variant="secondary" onClick={weekly} loading={weeklyState.isLoading}>
               <Mail className="h-4 w-4" aria-hidden="true" /> Email weekly report now
@@ -170,10 +176,6 @@ export default function Reports() {
           </Button>
         </div>
       </header>
-      <p className="text-sm text-muted">
-        Every Monday at 08:00 the OEE report of the week before goes to each plant manager by email,
-        as PDF and Excel. Reports made here or by the weekly email are kept below.
-      </p>
       <Panel padded={false}>
         <DataTable
           caption="Reports"

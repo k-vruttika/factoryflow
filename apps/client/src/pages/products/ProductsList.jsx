@@ -17,6 +17,7 @@ import { formatDateTime } from '../../lib/format.js';
 import { errorMessage } from '../../store/api.js';
 import { useListProductsInfiniteQuery } from '../../store/factoryApi.js';
 import { ProductThumb } from '../../features/products/ProductThumb.jsx';
+import { PageTitle } from '../../layout/PageTitle.jsx';
 
 const filterClass = 'h-9 rounded border bg-bg px-3 text-sm';
 
@@ -93,7 +94,7 @@ export default function ProductsList() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Products</h1>
+        <PageTitle pageId="products">Products</PageTitle>
         {canEdit && (
           <ButtonLink to="/products/new">
             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -103,7 +104,7 @@ export default function ProductsList() {
       </div>
       <Panel
         title="Product profiles"
-        subtitle="Liquid, solid and powder products with fill targets and QC limits"
+        info="Liquid, solid and powder products with fill targets and QC limits"
         padded={false}
         actions={
           <div className="flex items-center gap-2">

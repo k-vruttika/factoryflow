@@ -10,11 +10,39 @@ beforeEach(() => {
   mockApi({}, { user: admin });
 });
 
-test('the sidebar links to all 14 pages for an admin', async () => {
+test('the sidebar lists all 14 pages by name, in task groups, for an admin', async () => {
   renderApp('/');
   const nav = await screen.findByRole('navigation', { name: 'Primary' });
   expect(within(nav).getAllByRole('link')).toHaveLength(14);
   expect(pages).toHaveLength(14);
+  const groups = within(nav)
+    .getAllByRole('heading', { level: 2 })
+    .map((h) => h.textContent);
+  expect(groups).toEqual(['Monitor', 'Build', 'Simulate', 'Operations', 'Insights', 'Admin']);
+  const simulate = within(nav).getByRole('region', { name: 'Simulate' });
+  expect(within(simulate).getByRole('link', { name: 'Simulation Runs' })).toBeInTheDocument();
+  // Names are visible text, not only tooltips.
+  expect(within(nav).getByText('Bottleneck Intelligence')).toBeVisible();
+});
+
+test('every sidebar page says in one sentence what it is for, under its title', async () => {
+  for (const page of pages) expect(page.purpose, page.id).toMatch(/^[A-Z].{10,80}\.$/);
+  renderApp('/inventory');
+  const title = await screen.findByRole('heading', { level: 1, name: 'Inventory' });
+  expect(title.nextElementSibling).toHaveTextContent(
+    'Packaging and materials in stock, and what to reorder.',
+  );
+});
+
+test('only the current page is highlighted in the sidebar, sub-pages included', async () => {
+  renderApp('/simulation-runs/scenarios');
+  const nav = await screen.findByRole('navigation', { name: 'Primary' });
+  const link = (name) => within(nav).getByRole('link', { name });
+  expect(link('Simulation Runs')).toHaveClass('bg-surface2');
+  expect(link('Simulation Runs')).toHaveAttribute('aria-current', 'page');
+  expect(link('Command Center')).not.toHaveClass('bg-surface2');
+  expect(link('Inventory')).not.toHaveClass('bg-surface2');
+  expect(link('Inventory').className).not.toContain('=>'); // never a stringified function
 });
 
 test('the design system page renders at /dev/ui in both themes', async () => {

@@ -137,7 +137,7 @@ afterEach(() => vi.restoreAllMocks());
 describe('OEE analytics', () => {
   test('rings, trend, Pareto, shifts and the shift log for the period', async () => {
     const api = mockApi(base(), { user: manager });
-    renderApp('/oee-analytics');
+    const { router } = renderApp('/oee-analytics');
     // The first test also loads the page chunk and the chart library: allow it more time.
     const rings = await screen.findByRole(
       'img',
@@ -151,10 +151,17 @@ describe('OEE analytics', () => {
     const pareto = screen.getByRole('table', { name: 'Rejects by failed check' });
     expect(within(pareto).getByText('Label position')).toBeInTheDocument();
     expect(within(pareto).getByText('87.5%')).toBeInTheDocument();
+    // Details sit in tabs under the headline row: Losses first, then Shifts and Shift log.
+    expect(screen.getByRole('tab', { name: 'Losses' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('table', { name: 'OEE by shift' })).not.toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: 'Shifts' }));
+    expect(router.state.location.search).toBe('?view=shifts');
     const byShift = screen.getByRole('table', { name: 'OEE by shift' });
     expect(within(byShift).getByText('78.0%')).toBeInTheDocument();
     const worst = screen.getByRole('table', { name: 'The five lowest OEE shifts' });
     expect(within(worst).getByText('134 min')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Shift log' }));
     expect(await screen.findByRole('table', { name: 'Shift logs' })).toBeInTheDocument();
     // 30 days by default, all lines.
     const q = api.calls('GET /analytics/oee')[0].url.searchParams;
@@ -172,7 +179,9 @@ describe('OEE analytics', () => {
       user: manager,
     });
     const user = userEvent.setup();
-    renderApp('/oee-analytics');
+    renderApp('/oee-analytics?view=log');
+    // The log moves into its tab once the OEE figures load: wait for that.
+    await screen.findByRole('tab', { name: 'Shift log', selected: true });
     const table = await screen.findByRole('table', { name: 'Shift logs' });
     const dataRows = () => within(table).getAllByRole('row').slice(1);
     expect(await within(table).findByText('2026-11-29')).toBeInTheDocument();
@@ -187,7 +196,7 @@ describe('OEE analytics', () => {
 
   test('a short shift log has no "Show all" button', async () => {
     mockApi(base(), { user: manager });
-    renderApp('/oee-analytics');
+    renderApp('/oee-analytics?view=log');
     await screen.findByRole('table', { name: 'Shift logs' });
     expect(screen.queryByRole('button', { name: /^Show all/ })).not.toBeInTheDocument();
   });
@@ -196,7 +205,7 @@ describe('OEE analytics', () => {
     const api = mockApi(base(), { user: manager });
     const user = userEvent.setup();
     const { router } = renderApp('/oee-analytics');
-    await screen.findByRole('table', { name: 'OEE by shift' });
+    await screen.findByRole('table', { name: 'Rejects by failed check' });
     await user.click(screen.getByRole('button', { name: '7 days' }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Line' }), LINE);
     await waitFor(() => {
@@ -219,7 +228,7 @@ describe('OEE analytics', () => {
 
   test('QC inspectors see OEE but cannot log or correct shifts', async () => {
     mockApi(base(), { user: qc });
-    renderApp('/oee-analytics');
+    renderApp('/oee-analytics?view=log');
     await screen.findByRole('table', { name: 'Shift logs' });
     expect(screen.queryByRole('button', { name: 'Log shift output' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Correct / })).not.toBeInTheDocument();
@@ -285,7 +294,7 @@ describe('OEE analytics', () => {
       { user: manager },
     );
     const user = userEvent.setup();
-    renderApp('/oee-analytics');
+    renderApp('/oee-analytics?view=log');
     await user.click(
       await screen.findByRole('button', { name: 'Correct Line A shift B of 2026-11-29' }),
     );
@@ -321,7 +330,7 @@ describe('OEE analytics', () => {
     );
     const user = userEvent.setup();
     renderApp('/oee-analytics');
-    await screen.findByRole('table', { name: 'OEE by shift' });
+    await screen.findByRole('table', { name: 'Rejects by failed check' });
     await user.click(screen.getByRole('button', { name: 'PDF' }));
     expect(await screen.findByText(`${report.fileName} downloaded`)).toBeInTheDocument();
     expect(api.calls('POST /reports')[0].body).toMatchObject({
@@ -335,7 +344,7 @@ describe('OEE analytics', () => {
   test('a shift logged elsewhere refreshes the figures live', async () => {
     const api = mockApi(base(), { user: manager });
     renderApp('/oee-analytics');
-    await screen.findByRole('table', { name: 'OEE by shift' });
+    await screen.findByRole('table', { name: 'Rejects by failed check' });
     const before = api.calls('GET /analytics/oee').length;
     act(() => serverEmit(E.PRODUCTION_LOGGED, { log: log() }));
     await waitFor(() => expect(api.calls('GET /analytics/oee').length).toBe(before + 1));

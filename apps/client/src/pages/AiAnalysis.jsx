@@ -36,6 +36,7 @@ import {
 } from '../store/aiApi.js';
 import { formatChange, formatGain, formatGainCi } from '../features/ai/format.js';
 import { inputClass } from '../features/line-designer/parts.jsx';
+import { PageTitle } from '../layout/PageTitle.jsx';
 
 const P = PERMISSIONS;
 const PROMPTS = [
@@ -49,7 +50,7 @@ function Page({ actions, children }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">AI Analysis</h1>
+        <PageTitle pageId="ai-analysis">AI Analysis</PageTitle>
         {actions}
       </div>
       {children}
@@ -336,7 +337,7 @@ function SuggestionsPanel({ runId, shifts }) {
   return (
     <Panel
       title="Suggestions"
-      subtitle="Each fix is re-simulated with the same seed; a gain is shown only when it is proven"
+      info="Each fix is re-simulated with the same seed; a gain is shown only when it is proven"
       actions={
         canRun && (
           <div className="flex items-center gap-2">

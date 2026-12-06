@@ -11,6 +11,11 @@ import {
   Panel,
   Skeleton,
   useToast,
+  InfoTip,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from '../components/ui';
 import { canAccess } from '../auth/access.js';
 import { useCurrentUser } from '../auth/hooks.js';
@@ -35,6 +40,7 @@ import {
 import { ShiftLogDialog } from '../features/analytics/ShiftLogDialog.jsx';
 import { inputClass } from '../features/line-designer/parts.jsx';
 import { useSetSearchParam } from '../lib/searchParams.js';
+import { PageTitle } from '../layout/PageTitle.jsx';
 
 const PERIODS = [7, 30, 90];
 /** Shifts shown in the shift log before "Show all". */
@@ -52,17 +58,22 @@ const ratio = (key, header) => ({
 });
 
 /** A chart panel with its title and a one-line explanation. */
-function ChartPanel({ title, note, className, children }) {
+function ChartPanel({ title, note, info, className, children }) {
   return (
     <Panel className={cn('space-y-3', className)}>
       <header>
-        <h2 className="text-base font-medium">{title}</h2>
+        <div className="flex items-center gap-1">
+          <h2 className="text-base font-medium">{title}</h2>
+          {info && <InfoTip label={title}>{info}</InfoTip>}
+        </div>
         {note && <p className="text-2xs text-muted">{note}</p>}
       </header>
       {children}
     </Panel>
   );
 }
+
+const VIEWS = ['losses', 'shifts', 'log'];
 
 /** /oee-analytics: OEE = availability × performance × quality from shift logs (module 12). */
 export default function OeeAnalytics() {
@@ -71,6 +82,8 @@ export default function OeeAnalytics() {
   const [params] = useSearchParams();
   const days = PERIODS.includes(Number(params.get('days'))) ? Number(params.get('days')) : 30;
   const lineId = params.get('line') ?? '';
+  // Details under the headline row, one tab at a time: losses (default), shifts, shift log.
+  const view = VIEWS.includes(params.get('view')) ? params.get('view') : 'losses';
   const period = useMemo(() => periodEnding(localDay(new Date()), days), [days]);
   const query = { ...period, lineId: lineId || undefined };
 
@@ -124,13 +137,96 @@ export default function OeeAnalytics() {
   const data = oee.data;
   const empty = data && data.totals.shifts === 0;
 
+  const shiftLog = (
+    <ChartPanel
+      title="Shift log"
+      note={
+        showAllLogs
+          ? 'Every logged shift in the period, newest first.'
+          : `The latest ${SHIFT_LOG_PREVIEW} logged shifts in the period, newest first.`
+      }
+    >
+      <DataTable
+        caption="Shift logs"
+        loading={logs.isLoading}
+        error={logs.error ? errorMessage(logs.error) : null}
+        onRetry={logs.refetch}
+        rows={shownLogs}
+        emptyTitle="No shifts logged"
+        columns={[
+          { key: 'day', header: 'Day', mono: true, nowrap: true, sortable: true },
+          { key: 'shift', header: 'Shift', mono: true, sortable: true },
+          { key: 'lineName', header: 'Line', sortable: true },
+          { key: 'productName', header: 'Product', render: (r) => r.productName ?? '–' },
+          {
+            key: 'totalCount',
+            header: 'Made',
+            align: 'right',
+            mono: true,
+            sortable: true,
+            render: (r) => int(r.totalCount),
+          },
+          {
+            key: 'downtimeMin',
+            header: 'Down',
+            align: 'right',
+            mono: true,
+            sortable: true,
+            render: (r) => `${r.downtimeMin} min`,
+          },
+          ratio('availability', 'A'),
+          ratio('performance', 'P'),
+          ratio('quality', 'Q'),
+          ratio('oee', 'OEE'),
+          ...(canLog
+            ? [
+                {
+                  key: 'edit',
+                  header: <span className="sr-only">Correct</span>,
+                  render: (r) => (
+                    <IconButton
+                      label={`Correct ${r.lineName} shift ${r.shift} of ${r.day}`}
+                      size="sm"
+                      onClick={() => setLogging({ lineId: r.lineId, day: r.day, shift: r.shift })}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </IconButton>
+                  ),
+                },
+              ]
+            : []),
+        ]}
+      />
+      {(hiddenLogs > 0 || showAllLogs) && (
+        <div className="flex justify-center">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={showAllLogs}
+            onClick={() => setAllLogsFor(showAllLogs ? null : logKey)}
+          >
+            {showAllLogs
+              ? `Show latest ${SHIFT_LOG_PREVIEW}`
+              : `Show all ${int(logRows.length)} shifts`}
+          </Button>
+        </div>
+      )}
+    </ChartPanel>
+  );
+
   return (
     <div className="space-y-4">
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold">OEE Analytics</h1>
-        <span className="font-mono text-2xs text-muted">
-          {period.from} to {period.to}
-        </span>
+        <PageTitle
+          pageId="oee-analytics"
+          note={
+            <span className="ml-2 font-mono text-2xs">
+              {period.from} to {period.to}
+            </span>
+          }
+        >
+          OEE Analytics
+        </PageTitle>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2 text-sm">
             <span className="text-muted">Line</span>
@@ -194,18 +290,24 @@ export default function OeeAnalytics() {
       </header>
 
       {oee.isLoading ? (
-        <div className="grid grid-cols-3 gap-4">
-          <Skeleton label="Loading OEE" className="h-64" />
-          <Skeleton label="Loading the trend" className="col-span-2 h-64" />
-        </div>
+        <>
+          <div className="grid grid-cols-3 gap-4">
+            <Skeleton label="Loading OEE" className="h-64" />
+            <Skeleton label="Loading the trend" className="col-span-2 h-64" />
+          </div>
+          {shiftLog}
+        </>
       ) : oee.error ? (
-        <Panel>
-          <ErrorState
-            title="Could not load OEE"
-            message={errorMessage(oee.error)}
-            onRetry={oee.refetch}
-          />
-        </Panel>
+        <>
+          <Panel>
+            <ErrorState
+              title="Could not load OEE"
+              message={errorMessage(oee.error)}
+              onRetry={oee.refetch}
+            />
+          </Panel>
+          {shiftLog}
+        </>
       ) : empty ? (
         <Panel>
           <EmptyState
@@ -233,203 +335,141 @@ export default function OeeAnalytics() {
             <ChartPanel
               className="col-span-2"
               title="OEE trend"
-              note="Each day's OEE, and the rolling 7-day OEE that smooths it."
+              info="Each day's OEE, and the rolling 7-day OEE that smooths it."
             >
               <OeeTrend days={data.byDay} target={data.target} />
             </ChartPanel>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <ChartPanel
-              title="Downtime by reason"
-              note="Minutes the line stood still, which lowers availability."
-            >
-              {data.downtime.length ? (
-                <DowntimeBars rows={data.downtime} />
-              ) : (
-                <p className="text-sm text-muted">No downtime in this period.</p>
-              )}
-            </ChartPanel>
-            <ChartPanel
-              title="Reject Pareto"
-              note="Rejects by failed QC check, largest first. Fix the first few to fix most rejects."
-            >
-              {data.rejects.length ? (
-                <>
-                  <RejectPareto rows={data.rejects} />
+          <Tabs value={view} onValueChange={(v) => set('view', v === 'losses' ? '' : v)}>
+            <TabsList aria-label="OEE details">
+              <TabsTrigger value="losses">Losses</TabsTrigger>
+              <TabsTrigger value="shifts">Shifts</TabsTrigger>
+              <TabsTrigger value="log">Shift log</TabsTrigger>
+            </TabsList>
+            <TabsContent value="losses">
+              <div className="grid grid-cols-2 gap-4">
+                <ChartPanel
+                  title="Downtime by reason"
+                  info="Minutes the line stood still, which lowers availability."
+                >
+                  {data.downtime.length ? (
+                    <DowntimeBars rows={data.downtime} />
+                  ) : (
+                    <p className="text-sm text-muted">No downtime in this period.</p>
+                  )}
+                </ChartPanel>
+                <ChartPanel
+                  title="Reject Pareto"
+                  info="Rejects by failed QC check, largest first. Fix the first few to fix most rejects."
+                >
+                  {data.rejects.length ? (
+                    <>
+                      <RejectPareto rows={data.rejects} />
+                      {/* The same numbers as the chart: one click away instead of always on screen. */}
+                      <details>
+                        <summary className="cursor-pointer text-sm text-muted hover:text-text">
+                          Show as table
+                        </summary>
+                        <DataTable
+                          caption="Rejects by failed check"
+                          rows={data.rejects.map((r) => ({
+                            ...r,
+                            label: REJECT_REASON_LABELS[r.reason] ?? r.reason,
+                          }))}
+                          getRowId={(r) => r.reason}
+                          columns={[
+                            { key: 'label', header: 'Check' },
+                            {
+                              key: 'count',
+                              header: 'Rejects',
+                              align: 'right',
+                              mono: true,
+                              render: (r) => int(r.count),
+                            },
+                            {
+                              key: 'share',
+                              header: 'Share',
+                              align: 'right',
+                              mono: true,
+                              render: (r) => pct(r.share),
+                            },
+                            {
+                              key: 'cumulativeShare',
+                              header: 'Running share',
+                              align: 'right',
+                              mono: true,
+                              render: (r) => pct(r.cumulativeShare),
+                            },
+                          ]}
+                        />
+                      </details>
+                    </>
+                  ) : (
+                    <p className="text-sm text-muted">No rejects in this period.</p>
+                  )}
+                </ChartPanel>
+              </div>
+            </TabsContent>
+            <TabsContent value="shifts">
+              <div className="grid grid-cols-3 gap-4">
+                <ChartPanel title="By shift">
                   <DataTable
-                    caption="Rejects by failed check"
-                    rows={data.rejects.map((r) => ({
-                      ...r,
-                      label: REJECT_REASON_LABELS[r.reason] ?? r.reason,
-                    }))}
-                    getRowId={(r) => r.reason}
+                    caption="OEE by shift"
+                    rows={data.byShift}
+                    getRowId={(r) => r.shift}
                     columns={[
-                      { key: 'label', header: 'Check' },
+                      { key: 'shift', header: 'Shift', mono: true },
+                      ratio('availability', 'A'),
+                      ratio('performance', 'P'),
+                      ratio('quality', 'Q'),
+                      ratio('oee', 'OEE'),
+                    ]}
+                  />
+                  {data.byLine.length > 1 && (
+                    <DataTable
+                      caption="OEE by line"
+                      rows={data.byLine}
+                      getRowId={(r) => r.lineId}
+                      columns={[{ key: 'name', header: 'Line' }, ratio('oee', 'OEE')]}
+                    />
+                  )}
+                </ChartPanel>
+                <ChartPanel
+                  title="Shifts by OEE"
+                  info={`How many shifts fell in each OEE band; ${pct(data.target, 0)} and up is on target.`}
+                >
+                  <OeeDistribution buckets={data.distribution} target={data.target} />
+                </ChartPanel>
+                <ChartPanel title="Lowest OEE shifts">
+                  <DataTable
+                    caption="The five lowest OEE shifts"
+                    rows={data.worst}
+                    columns={[
+                      { key: 'day', header: 'Day', mono: true, nowrap: true },
+                      { key: 'shift', header: 'Shift', mono: true },
                       {
-                        key: 'count',
-                        header: 'Rejects',
+                        key: 'downtimeMin',
+                        header: 'Down',
                         align: 'right',
                         mono: true,
-                        render: (r) => int(r.count),
+                        render: (r) => `${int(r.downtimeMin)} min`,
                       },
                       {
-                        key: 'share',
-                        header: 'Share',
+                        key: 'oee',
+                        header: 'OEE',
                         align: 'right',
                         mono: true,
-                        render: (r) => pct(r.share),
-                      },
-                      {
-                        key: 'cumulativeShare',
-                        header: 'Running share',
-                        align: 'right',
-                        mono: true,
-                        render: (r) => pct(r.cumulativeShare),
+                        render: (r) => pct(r.oee),
                       },
                     ]}
                   />
-                </>
-              ) : (
-                <p className="text-sm text-muted">No rejects in this period.</p>
-              )}
-            </ChartPanel>
-          </div>
-
-          <div className="grid grid-cols-3 gap-4">
-            <ChartPanel title="By shift">
-              <DataTable
-                caption="OEE by shift"
-                rows={data.byShift}
-                getRowId={(r) => r.shift}
-                columns={[
-                  { key: 'shift', header: 'Shift', mono: true },
-                  ratio('availability', 'A'),
-                  ratio('performance', 'P'),
-                  ratio('quality', 'Q'),
-                  ratio('oee', 'OEE'),
-                ]}
-              />
-              {data.byLine.length > 1 && (
-                <DataTable
-                  caption="OEE by line"
-                  rows={data.byLine}
-                  getRowId={(r) => r.lineId}
-                  columns={[{ key: 'name', header: 'Line' }, ratio('oee', 'OEE')]}
-                />
-              )}
-            </ChartPanel>
-            <ChartPanel
-              title="Shifts by OEE"
-              note={`How many shifts fell in each OEE band; ${pct(data.target, 0)} and up is on target.`}
-            >
-              <OeeDistribution buckets={data.distribution} target={data.target} />
-            </ChartPanel>
-            <ChartPanel title="Lowest OEE shifts">
-              <DataTable
-                caption="The five lowest OEE shifts"
-                rows={data.worst}
-                columns={[
-                  { key: 'day', header: 'Day', mono: true, nowrap: true },
-                  { key: 'shift', header: 'Shift', mono: true },
-                  {
-                    key: 'downtimeMin',
-                    header: 'Down',
-                    align: 'right',
-                    mono: true,
-                    render: (r) => `${int(r.downtimeMin)} min`,
-                  },
-                  {
-                    key: 'oee',
-                    header: 'OEE',
-                    align: 'right',
-                    mono: true,
-                    render: (r) => pct(r.oee),
-                  },
-                ]}
-              />
-            </ChartPanel>
-          </div>
+                </ChartPanel>
+              </div>
+            </TabsContent>
+            <TabsContent value="log">{shiftLog}</TabsContent>
+          </Tabs>
         </>
-      )}
-
-      {!empty && (
-        <ChartPanel
-          title="Shift log"
-          note={
-            showAllLogs
-              ? 'Every logged shift in the period, newest first.'
-              : `The latest ${SHIFT_LOG_PREVIEW} logged shifts in the period, newest first.`
-          }
-        >
-          <DataTable
-            caption="Shift logs"
-            loading={logs.isLoading}
-            error={logs.error ? errorMessage(logs.error) : null}
-            onRetry={logs.refetch}
-            rows={shownLogs}
-            emptyTitle="No shifts logged"
-            columns={[
-              { key: 'day', header: 'Day', mono: true, nowrap: true, sortable: true },
-              { key: 'shift', header: 'Shift', mono: true, sortable: true },
-              { key: 'lineName', header: 'Line', sortable: true },
-              { key: 'productName', header: 'Product', render: (r) => r.productName ?? '–' },
-              {
-                key: 'totalCount',
-                header: 'Made',
-                align: 'right',
-                mono: true,
-                sortable: true,
-                render: (r) => int(r.totalCount),
-              },
-              {
-                key: 'downtimeMin',
-                header: 'Down',
-                align: 'right',
-                mono: true,
-                sortable: true,
-                render: (r) => `${r.downtimeMin} min`,
-              },
-              ratio('availability', 'A'),
-              ratio('performance', 'P'),
-              ratio('quality', 'Q'),
-              ratio('oee', 'OEE'),
-              ...(canLog
-                ? [
-                    {
-                      key: 'edit',
-                      header: <span className="sr-only">Correct</span>,
-                      render: (r) => (
-                        <IconButton
-                          label={`Correct ${r.lineName} shift ${r.shift} of ${r.day}`}
-                          size="sm"
-                          onClick={() =>
-                            setLogging({ lineId: r.lineId, day: r.day, shift: r.shift })
-                          }
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </IconButton>
-                      ),
-                    },
-                  ]
-                : []),
-            ]}
-          />
-          {(hiddenLogs > 0 || showAllLogs) && (
-            <div className="flex justify-center">
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-expanded={showAllLogs}
-                onClick={() => setAllLogsFor(showAllLogs ? null : logKey)}
-              >
-                {showAllLogs
-                  ? `Show latest ${SHIFT_LOG_PREVIEW}`
-                  : `Show all ${int(logRows.length)} shifts`}
-              </Button>
-            </div>
-          )}
-        </ChartPanel>
       )}
 
       {logging && plant && (

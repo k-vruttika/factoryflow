@@ -77,7 +77,7 @@ export function OeeRings({ totals, target, previous }) {
   const below = totals.shifts > 0 && totals.oee < target;
   const delta = previous && previous.shifts ? (totals.oee - previous.oee) * 100 : null;
   return (
-    <div className="flex items-center gap-6">
+    <div className="flex flex-wrap items-center gap-6">
       <figure
         className="relative shrink-0"
         style={{ width: size, height: size }}

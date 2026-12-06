@@ -1352,3 +1352,66 @@ Use Node 22 (`nvm use`). Run a line several times, then Bottleneck Intelligence 
   replication 1 is stored per run) should help.
 - Predictions are made once a run finishes, so warnings run in simulated time; there is no
   live plant data feed.
+
+## UX pass (before phase 17)
+
+Goal: make each page's purpose obvious and cut clutter, without changing behaviour.
+Parts: 1 sidebar names and groups · 2 one-line purpose under each page title · 3 shorter
+text (card subtitles to info tooltips, duplicate tables hidden) · 4 headline numbers first, the
+rest in tabs · 5 "Getting started" checklist · 6 calmer layout. Part 1 was done on its own,
+parts 2 to 6 together. Not committed yet.
+
+### Part 1: sidebar with page names in task groups
+
+**What was built**
+
+- From 1440 px wide the sidebar shows page names under group headings: Monitor, Build,
+  Simulate, Operations, Insights, Admin (`group` on each page in `app/pages.js`, `navFor`).
+  Below 1440 px it stays the icon rail with name tooltips, as before, so pages keep their room.
+- Fixed an old bug: the Radix tooltip trigger turned the NavLink `className` function into its
+  source text, so the current page was never properly highlighted. The active state now comes
+  from `useMatch`.
+- OEE card: Availability/Performance/Quality wrap under the ring when the card is narrow.
+- No pages, routes or links removed; 3D Factory stays in the sidebar (Monitor).
+
+**Known gaps**
+
+- Between 1280 and 1439 px names show only as tooltips (the wide sidebar would squeeze
+  Maintenance, AI Analysis, Simulation Runs and Admin users at that width).
+- `App.test.jsx` "design system page renders at /dev/ui" is flaky under load (lazy page,
+  1 s find timeout); seen 2 failures in about 9 runs. It existed before this work.
+
+### Parts 2 to 6
+
+- **Purpose line.** Every sidebar page says in one sentence what it is for, under its title
+  (`purpose` in `app/pages.js`, shown by `layout/PageTitle.jsx`). It replaces Bottleneck
+  Intelligence's old subtitle; the OEE date range sits after it.
+- **Shorter text.** Panels and OEE charts take `info`: the explanation sits behind an ⓘ button
+  (`components/ui/InfoTip.jsx`; tooltip on hover and keyboard focus, read out as the button's
+  description). 26 explanatory subtitles moved; data subtitles (run and seed, shift totals,
+  SKU, model version, "Latest 500 units") stay visible. The Reports weekly-email paragraph is an
+  ⓘ too. The OEE reject Pareto table (same numbers as its chart) is behind "Show as table".
+- **Headline first.** OEE Analytics keeps the OEE ring and trend on top; downtime and rejects,
+  the shift tables and the shift log are in tabs (Losses, Shifts, Shift log; `?view=`).
+  Command Center is unchanged: its timeline drives the 3D twin's replay, so it stays in view.
+- **Getting started.** Command Center shows three steps (line, scenario, first run), ticked off
+  from real data, until a run has finished; only for roles that can run simulations
+  (`features/onboarding/GettingStarted.jsx`). Hidden while loading or on error.
+- **Calmer layout.** Targeted fixes only: Recent runs' Queued column may wrap so the table fits
+  beside the run console at 1536 px.
+
+**Checks** (all parts): `npm run check` (client 183 tests), `npm run e2e` (19 pass), browser
+check at 1536, 1440 and 1280 px against the seeded dev data.
+
+**How to run**: `npm run dev` and open any page. A plant with no finished run sees Getting
+started on Command Center.
+
+**Known gaps (parts 2 to 6)**
+
+- Chart legends were kept: they explain the colours.
+- On OEE Analytics the header controls wrap under the title at 1536 px.
+- Below 1536 px two tables scroll sideways inside their panel: Recent runs (Simulation Runs,
+  about 64 px at 1440) and Shift history (Bottleneck Intelligence, about 49 px). Both already
+  did at 1280 px before this work; at 1536 px they fit.
+
+**Next**: commit when asked, then phase 17.

@@ -29,6 +29,7 @@ import {
 } from '../store/planningApi.js';
 import { ItemModal, LowBadge, StockBar, StockModal } from '../features/planning/inventory.jsx';
 import { inputClass } from '../features/line-designer/parts.jsx';
+import { PageTitle } from '../layout/PageTitle.jsx';
 
 const num = (n) => n.toLocaleString('en-IN');
 
@@ -368,7 +369,7 @@ export default function Inventory() {
   const lowCount = reorder.data?.data.length ?? 0;
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Inventory</h1>
+      <PageTitle pageId="inventory">Inventory</PageTitle>
       <Tabs
         value={tab}
         onValueChange={(v) => setParams(v === 'stock' ? {} : { tab: v }, { replace: true })}

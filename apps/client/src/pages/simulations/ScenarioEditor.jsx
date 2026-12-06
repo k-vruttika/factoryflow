@@ -704,7 +704,7 @@ function Editor({ scenario, family }) {
           </Panel>
           <Panel
             title="Machines"
-            subtitle="In flow order. Speed sets each machine's average rate; the cycle-time distribution (from the line) sets its spread."
+            info="In flow order. Speed sets each machine's average rate; the cycle-time distribution (from the line) sets its spread."
             padded={false}
           >
             <StationsTable config={config} update={update} errors={errors} />
@@ -779,14 +779,14 @@ function Editor({ scenario, family }) {
             </Panel>
             <Panel
               title="Rework routes"
-              subtitle="Where rejects go back to; a reject without a route is scrapped"
+              info="Where rejects go back to; a reject without a route is scrapped"
             >
               <ReworkEditor config={config} update={update} errors={errors} />
             </Panel>
           </div>
           <Panel
             title="Batches"
-            subtitle="Production order. A machine changes over when the product changes."
+            info="Production order. A machine changes over when the product changes."
           >
             <BatchesEditor config={config} update={update} errors={errors} />
           </Panel>

@@ -270,7 +270,7 @@ export default function Scenarios() {
       </div>
       <Panel
         title="Scenario manager"
-        subtitle="Copies of a line to change and simulate. Clones appear under the scenario they came from."
+        info="Copies of a line to change and simulate. Clones appear under the scenario they came from."
         padded={false}
       >
         <DataTable

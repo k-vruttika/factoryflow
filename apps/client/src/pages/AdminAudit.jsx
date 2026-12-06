@@ -3,6 +3,7 @@ import { PERMISSIONS } from '@factoryflow/shared';
 import { useCurrentUser } from '../auth/hooks.js';
 import { canAccess } from '../auth/access.js';
 import { cn } from '../lib/cn.js';
+import { PageTitle } from '../layout/PageTitle.jsx';
 
 export const ADMIN_TABS = [
   { to: '/admin/users', label: 'Users', permission: PERMISSIONS.MANAGE_USERS },
@@ -23,7 +24,7 @@ export default function AdminAudit() {
   const user = useCurrentUser();
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Admin and Audit</h1>
+      <PageTitle pageId="admin-audit">Admin and Audit</PageTitle>
       <nav aria-label="Admin sections" className="flex gap-1 overflow-x-auto border-b">
         {tabsFor(user?.role).map((tab) => (
           <NavLink

@@ -28,6 +28,7 @@ import {
 } from '../features/bottlenecks/parts.jsx';
 import { inputClass } from '../features/line-designer/parts.jsx';
 import { PredictionPanel } from '../features/bottlenecks/PredictionPanel.jsx';
+import { PageTitle } from '../layout/PageTitle.jsx';
 
 const pct = (x) => `${Math.round((x ?? 0) * 100)}%`;
 
@@ -179,11 +180,12 @@ export default function BottleneckIntelligence() {
   const header = (
     <header className="flex flex-wrap items-end gap-4">
       <div className="min-w-0 flex-1">
-        <h1 className="text-2xl font-bold">Bottleneck Intelligence</h1>
-        <p className="text-sm text-muted">
-          Which machine limited the line, when it moved, and why (Active Period Method).
-          {live && <span className="ml-2 text-2xs">Updates live when a run finishes.</span>}
-        </p>
+        <PageTitle
+          pageId="bottleneck-intelligence"
+          note={live && <span className="ml-2 text-2xs">Updates live when a run finishes.</span>}
+        >
+          Bottleneck Intelligence
+        </PageTitle>
       </div>
       <RunPicker
         value={runId}
@@ -335,7 +337,7 @@ export default function BottleneckIntelligence() {
       <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-4">
         <Panel
           title="Cause breakdown"
-          subtitle={`Share of the shift as bottleneck, by cause${bottleneck.replications > 1 ? ' (95% interval over replications)' : ''}`}
+          info={`Share of the shift as bottleneck, by cause${bottleneck.replications > 1 ? ' (95% interval over replications)' : ''}`}
         >
           <CauseBreakdown
             machines={bottleneck.machines}
@@ -343,7 +345,7 @@ export default function BottleneckIntelligence() {
             replications={bottleneck.replications}
           />
         </Panel>
-        <Panel title="Shift history" subtitle="Every move of the bottleneck, with its source">
+        <Panel title="Shift history" info="Every move of the bottleneck, with its source">
           <ShiftHistory
             shifts={shifts}
             truncated={shiftsTruncated}
