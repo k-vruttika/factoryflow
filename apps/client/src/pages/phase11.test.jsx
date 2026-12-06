@@ -331,7 +331,8 @@ describe('OEE analytics', () => {
     const user = userEvent.setup();
     renderApp('/oee-analytics');
     await screen.findByRole('table', { name: 'Rejects by failed check' });
-    await user.click(screen.getByRole('button', { name: 'PDF' }));
+    await user.click(screen.getByRole('button', { name: 'Export' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'PDF' }));
     expect(await screen.findByText(`${report.fileName} downloaded`)).toBeInTheDocument();
     expect(api.calls('POST /reports')[0].body).toMatchObject({
       type: 'oee',

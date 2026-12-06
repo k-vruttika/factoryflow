@@ -1409,9 +1409,23 @@ started on Command Center.
 **Known gaps (parts 2 to 6)**
 
 - Chart legends were kept: they explain the colours.
-- On OEE Analytics the header controls wrap under the title at 1536 px.
+- On OEE Analytics the header controls wrap under the title below 1440 px.
 - Below 1536 px two tables scroll sideways inside their panel: Recent runs (Simulation Runs,
   about 64 px at 1440) and Shift history (Bottleneck Intelligence, about 49 px). Both already
   did at 1280 px before this work; at 1536 px they fit.
 
-**Next**: commit when asked, then phase 17.
+### OEE Analytics polish
+
+- The Availability, Performance and Quality rings each have their own token colour
+  (changeover blue, text, rework purple), the same as their legend dots.
+- The OEE trend's axis fits the data: 10 points below the lowest value, 5 above the highest,
+  in 5-point steps (`trendDomain`). The 85% target line stays.
+- The OEE card and the trend card have the same height and no empty band.
+- Downtime by reason: every bar has a cause colour. Breakdown is red, changeover blue, minor
+  stops a lighter red and waiting for material a lighter blue (no new tokens).
+- PDF and Excel are one Export menu (also reachable by keyboard).
+
+**Checks**: `npm run check` (client 185 tests), `npm run e2e` (19 pass), browser check at
+1536, 1440 and 1280 px: both exports download.
+
+**Next**: phase 17.

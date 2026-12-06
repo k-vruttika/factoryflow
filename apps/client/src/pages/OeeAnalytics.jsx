@@ -1,6 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ClipboardList, FileSpreadsheet, FileText, Gauge, Pencil } from 'lucide-react';
+import * as Menu from '@radix-ui/react-dropdown-menu';
+import {
+  ChevronDown,
+  ClipboardList,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  Gauge,
+  Pencil,
+} from 'lucide-react';
 import { PERMISSIONS, REJECT_REASON_LABELS, localDay, periodEnding } from '@factoryflow/shared';
 import {
   Button,
@@ -19,6 +28,7 @@ import {
 } from '../components/ui';
 import { canAccess } from '../auth/access.js';
 import { useCurrentUser } from '../auth/hooks.js';
+import { buttonSizes, buttonVariants } from '../components/ui/Button.jsx';
 import { cn } from '../lib/cn.js';
 import { errorMessage, useListPlantsQuery } from '../store/api.js';
 import {
@@ -74,6 +84,45 @@ function ChartPanel({ title, note, info, className, children }) {
 }
 
 const VIEWS = ['losses', 'shifts', 'log'];
+
+const menuItem =
+  'flex cursor-pointer select-none items-center gap-2 rounded px-2 py-2 text-sm outline-none data-[highlighted]:bg-surface2 data-[disabled]:opacity-50';
+
+/** One "Export" button: the period's OEE report as PDF or Excel (also kept under Reports). */
+function ExportMenu({ onExport, disabled, busy }) {
+  return (
+    <Menu.Root>
+      <Menu.Trigger
+        disabled={disabled || busy}
+        aria-busy={busy || undefined}
+        className={cn(
+          'inline-flex items-center justify-center whitespace-nowrap rounded border font-medium transition-colors',
+          'disabled:cursor-not-allowed disabled:opacity-50',
+          buttonVariants.secondary,
+          buttonSizes.sm,
+        )}
+      >
+        <Download className="h-4 w-4" aria-hidden="true" />
+        {busy ? 'Exporting…' : 'Export'}
+        <ChevronDown className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content
+          align="end"
+          sideOffset={6}
+          className="z-50 w-44 animate-fade-in rounded-md border bg-surface p-1 text-text"
+        >
+          <Menu.Item className={menuItem} onSelect={() => onExport('pdf')}>
+            <FileText className="h-4 w-4 text-muted" aria-hidden="true" /> PDF
+          </Menu.Item>
+          <Menu.Item className={menuItem} onSelect={() => onExport('xlsx')}>
+            <FileSpreadsheet className="h-4 w-4 text-muted" aria-hidden="true" /> Excel
+          </Menu.Item>
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
 
 /** /oee-analytics: OEE = availability × performance × quality from shift logs (module 12). */
 export default function OeeAnalytics() {
@@ -259,24 +308,7 @@ export default function OeeAnalytics() {
               </button>
             ))}
           </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => exportAs('pdf')}
-            disabled={!data || empty}
-            loading={reportState.isLoading && reportState.originalArgs?.format === 'pdf'}
-          >
-            <FileText className="h-4 w-4" aria-hidden="true" /> PDF
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => exportAs('xlsx')}
-            disabled={!data || empty}
-            loading={reportState.isLoading && reportState.originalArgs?.format === 'xlsx'}
-          >
-            <FileSpreadsheet className="h-4 w-4" aria-hidden="true" /> Excel
-          </Button>
+          <ExportMenu onExport={exportAs} disabled={!data || empty} busy={reportState.isLoading} />
           {canLog && (
             <Button
               size="sm"
@@ -327,10 +359,13 @@ export default function OeeAnalytics() {
         <>
           <div className="grid grid-cols-3 gap-4">
             <ChartPanel
+              className="flex flex-col [&>div]:flex [&>div]:flex-1 [&>div]:flex-col"
               title="Overall equipment effectiveness"
               note={`${data.totals.shifts} shifts · ${int(data.totals.totalCount)} units made · ${int(data.totals.downtimeMin)} min down`}
             >
-              <OeeRings totals={data.totals} target={data.target} previous={data.previous} />
+              <div className="flex flex-1 items-center">
+                <OeeRings totals={data.totals} target={data.target} previous={data.previous} />
+              </div>
             </ChartPanel>
             <ChartPanel
               className="col-span-2"

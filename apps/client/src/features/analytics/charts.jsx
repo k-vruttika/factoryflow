@@ -11,11 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import {
-  DOWNTIME_REASON_CAUSE,
-  DOWNTIME_REASON_LABELS,
-  REJECT_REASON_LABELS,
-} from '@factoryflow/shared';
+import { DOWNTIME_REASON_LABELS, REJECT_REASON_LABELS } from '@factoryflow/shared';
 import { cn } from '../../lib/cn.js';
 import { useTokenColors } from '../twin/useTokenColors.js';
 
@@ -66,18 +62,19 @@ function TipBox({ title, rows }) {
  * muted tones; OEE below target turns the number orange (an alert), at or above it lime.
  */
 export function OeeRings({ totals, target, previous }) {
+  // Each factor has its own token colour, used by its ring and its legend dot.
   const parts = [
-    ['Availability', totals.availability],
-    ['Performance', totals.performance],
-    ['Quality', totals.quality],
+    ['Availability', totals.availability, 'stroke-cause-changeover', 'bg-cause-changeover'],
+    ['Performance', totals.performance, 'stroke-text', 'bg-text'],
+    ['Quality', totals.quality, 'stroke-cause-rework', 'bg-cause-rework'],
   ];
-  const size = 168;
+  const size = 156;
   const stroke = 9;
-  const radii = [74, 60, 46];
+  const radii = [68, 55, 42];
   const below = totals.shifts > 0 && totals.oee < target;
   const delta = previous && previous.shifts ? (totals.oee - previous.oee) * 100 : null;
   return (
-    <div className="flex flex-wrap items-center gap-6">
+    <div className="flex flex-wrap items-center gap-5">
       <figure
         className="relative shrink-0"
         style={{ width: size, height: size }}
@@ -106,9 +103,7 @@ export function OeeRings({ totals, target, previous }) {
                   strokeWidth={stroke}
                   strokeLinecap="round"
                   strokeDasharray={`${len * Math.max(0, Math.min(1, value))} ${len}`}
-                  className={cn(
-                    i === 0 ? 'stroke-text' : i === 1 ? 'stroke-text/70' : 'stroke-muted',
-                  )}
+                  className={parts[i][2]}
                 />
               </g>
             );
@@ -117,7 +112,7 @@ export function OeeRings({ totals, target, previous }) {
         <figcaption className="absolute inset-0 flex flex-col items-center justify-center">
           <span
             className={cn(
-              'text-3xl font-bold tabular-nums',
+              'text-xl font-bold tabular-nums',
               below ? 'text-bottleneck' : totals.shifts ? 'text-good' : 'text-text',
             )}
           >
@@ -127,15 +122,9 @@ export function OeeRings({ totals, target, previous }) {
         </figcaption>
       </figure>
       <dl className="space-y-2 text-sm">
-        {parts.map(([label, value], i) => (
+        {parts.map(([label, value, , dot]) => (
           <div key={label} className="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              className={cn(
-                'h-2.5 w-2.5 rounded-full',
-                i === 0 ? 'bg-text' : i === 1 ? 'bg-text/70' : 'bg-muted',
-              )}
-            />
+            <span aria-hidden="true" className={cn('h-2.5 w-2.5 rounded-full', dot)} />
             <dt className="w-24 text-muted">{label}</dt>
             <dd className="font-mono tabular-nums">{pct(value)}</dd>
           </div>
@@ -158,10 +147,27 @@ export function OeeRings({ totals, target, previous }) {
   );
 }
 
+/**
+ * The trend's axis range: from 10 points under the lowest value (daily, rolling or target), in
+ * 5-point steps, up to 5 points over the highest (at most 100%). Starts at 0 only for low OEE.
+ */
+export function trendDomain(days, target) {
+  const values = days.flatMap((d) => [d.oee, d.rollingOee]).filter((v) => Number.isFinite(v));
+  const min = Math.min(target, ...values);
+  const max = Math.max(target, ...values);
+  const lo = Math.max(0, Math.floor((min - 0.1) * 20) / 20);
+  const hi = Math.min(1, Math.ceil((max + 0.05) * 20) / 20);
+  return [lo, hi];
+}
+
 /** Daily OEE (bars) with the rolling 7-day OEE (line) and the target, one percentage axis. */
-export function OeeTrend({ days, target, height = 260 }) {
+export function OeeTrend({ days, target, height = 280 }) {
   const c = useTokenColors();
   const data = days.map((d) => ({ ...d, label: shortDay(d.day) }));
+  const [lo, hi] = trendDomain(days, target);
+  const step = hi - lo > 0.4 ? 0.1 : 0.05;
+  const ticks = [];
+  for (let t = lo; t <= hi + 1e-9; t += step) ticks.push(Math.round(t * 100) / 100);
   return (
     <div>
       <ul className="mb-2 flex gap-4 text-2xs text-muted" aria-label="Legend">
@@ -192,8 +198,9 @@ export function OeeTrend({ days, target, height = 260 }) {
             <YAxis
               {...axis(c)}
               axisLine={false}
-              domain={[0, 1]}
-              ticks={[0, 0.25, 0.5, 0.75, 1]}
+              domain={[lo, hi]}
+              ticks={ticks}
+              allowDataOverflow
               tickFormatter={(v) => pct(v, 0)}
             />
             <Tooltip
@@ -233,14 +240,29 @@ export function OeeTrend({ days, target, height = 260 }) {
   );
 }
 
+/**
+ * Downtime colour per reason: [cause token, strength]. Minor stops are short equipment stops,
+ * a lighter breakdown red; waiting for material is a flow stop, a lighter changeover blue.
+ */
+const DOWNTIME_COLORS = {
+  breakdown: ['cause-breakdown', 1],
+  changeover: ['cause-changeover', 1],
+  minorStop: ['cause-breakdown', 0.6],
+  material: ['cause-changeover', 0.6],
+};
+
 /** Downtime minutes by reason, horizontal, each bar named; colour by cause token. */
 export function DowntimeBars({ rows }) {
   const c = useTokenColors();
-  const data = rows.map((r) => ({
-    ...r,
-    label: DOWNTIME_REASON_LABELS[r.reason] ?? r.reason,
-    color: c[`cause-${DOWNTIME_REASON_CAUSE[r.reason] ?? 'process'}`],
-  }));
+  const data = rows.map((r) => {
+    const [token, opacity] = DOWNTIME_COLORS[r.reason] ?? ['cause-process', 1];
+    return {
+      ...r,
+      label: DOWNTIME_REASON_LABELS[r.reason] ?? r.reason,
+      color: c[token],
+      opacity,
+    };
+  });
   const total = rows.reduce((a, r) => a + r.minutes, 0);
   return (
     <div
@@ -252,7 +274,7 @@ export function DowntimeBars({ rows }) {
         <BarChart
           data={data}
           layout="vertical"
-          margin={{ top: 0, right: 48, bottom: 0, left: 8 }}
+          margin={{ top: 0, right: 72, bottom: 0, left: 8 }}
           barCategoryGap={8}
         >
           <XAxis type="number" {...axis(c)} hide />
@@ -291,7 +313,7 @@ export function DowntimeBars({ rows }) {
             }}
           >
             {data.map((d) => (
-              <Cell key={d.reason} fill={d.color} />
+              <Cell key={d.reason} fill={d.color} fillOpacity={d.opacity} />
             ))}
           </Bar>
         </BarChart>
