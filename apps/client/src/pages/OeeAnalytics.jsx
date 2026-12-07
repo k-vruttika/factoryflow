@@ -37,7 +37,6 @@ import {
   useGetOeeQuery,
   useListProductionLogsQuery,
 } from '../store/analyticsApi.js';
-import { useListLinesInfiniteQuery } from '../store/factoryApi.js';
 import {
   DowntimeBars,
   OeeDistribution,
@@ -50,6 +49,7 @@ import {
 import { ShiftLogDialog } from '../features/analytics/ShiftLogDialog.jsx';
 import { inputClass } from '../features/line-designer/parts.jsx';
 import { useSetSearchParam } from '../lib/searchParams.js';
+import { useCurrentLine } from '../features/lines/useCurrentLine.js';
 import { PageTitle } from '../layout/PageTitle.jsx';
 
 const PERIODS = [7, 30, 90];
@@ -130,14 +130,14 @@ export default function OeeAnalytics() {
   const { toast } = useToast();
   const [params] = useSearchParams();
   const days = PERIODS.includes(Number(params.get('days'))) ? Number(params.get('days')) : 30;
-  const lineId = params.get('line') ?? '';
+  const current = useCurrentLine({ allowAll: true });
+  const lineId = current.lineId ?? '';
   // Details under the headline row, one tab at a time: losses (default), shifts, shift log.
   const view = VIEWS.includes(params.get('view')) ? params.get('view') : 'losses';
   const period = useMemo(() => periodEnding(localDay(new Date()), days), [days]);
   const query = { ...period, lineId: lineId || undefined };
 
-  const lines = useListLinesInfiniteQuery({ limit: 50 });
-  const lineList = lines.data?.pages.flatMap((p) => p.data) ?? [];
+  const lineList = current.lines;
   const plants = useListPlantsQuery();
   const plant = plants.data?.data.find((p) => p.id === user?.plantId) ?? plants.data?.data[0];
   const oee = useGetOeeQuery(query);
@@ -282,7 +282,7 @@ export default function OeeAnalytics() {
             <select
               className={cn(inputClass, 'w-40')}
               value={lineId}
-              onChange={(e) => set('line', e.target.value)}
+              onChange={(e) => current.setLine(e.target.value)}
             >
               <option value="">All lines</option>
               {lineList.map((l) => (

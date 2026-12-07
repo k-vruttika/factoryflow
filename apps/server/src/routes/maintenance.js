@@ -56,9 +56,10 @@ export function createWorkOrdersRouter({ config }) {
   };
 
   router.get('/', validate({ query: workOrderListQuerySchema }), async (req, res) => {
-    const { cursor, limit, sort, q, status, kind, assigneeId, machineId, board, plantId } =
+    const { cursor, limit, sort, q, status, kind, assigneeId, machineId, lineId, board, plantId } =
       req.valid.query;
     const filter = {
+      ...(lineId && { lineId }),
       ...(status && { status }),
       ...(kind && { kind }),
       ...(assigneeId && { assigneeId }),

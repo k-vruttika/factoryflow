@@ -33,8 +33,36 @@ test.describe('signed in as admin', () => {
       await nav.getByRole('link', { name: title }).click();
       await expect(page).toHaveURL(path);
       await expect(h1(page)).toHaveText(title);
-      await expect(page.getByRole('alert')).toHaveCount(0); // no route error boundary
+      // No route error boundary (a page may show real alerts, e.g. a seeded QC hold).
+      await expect(page.getByText('This page failed to load')).toHaveCount(0);
     }
+  });
+
+  test('Command Center shows the three lines; the chosen line is remembered', async ({ page }) => {
+    await page.goto('/');
+    const overview = page.getByRole('region', { name: 'Lines overview' });
+    const cards = overview.getByRole('button');
+    await expect(cards).toHaveCount(3);
+    await expect(cards.nth(0)).toContainText('Line A');
+    await expect(cards.nth(1)).toContainText('Line B');
+    await expect(cards.nth(2)).toContainText('Line C');
+    await expect(cards.nth(1)).toContainText('Oven / Dryer');
+
+    await cards.nth(1).click();
+    const picker = page.getByRole('combobox', { name: 'Line' });
+    await expect(picker.locator('option:checked')).toHaveText('Line B');
+    // Another page opens on the same line, from the profile (no ?line= in the link).
+    await page
+      .getByRole('navigation', { name: 'Primary' })
+      .getByRole('link', { name: 'Maintenance' })
+      .click();
+    await expect(page.getByRole('combobox', { name: 'Line' }).locator('option:checked')).toHaveText(
+      'Line B',
+    );
+    // Back to Line A so other tests see the default line.
+    await page.goto('/');
+    await page.getByRole('region', { name: 'Lines overview' }).getByRole('button').nth(0).click();
+    await expect(picker.locator('option:checked')).toHaveText('Line A');
   });
 
   test('/nonsense shows the 404 page inside the shell', async ({ page }) => {

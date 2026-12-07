@@ -126,6 +126,8 @@ export const itemListQuerySchema = listQuerySchema.extend({
     .transform((v) => v === 'true')
     .optional(),
   productId: objectIdSchema.optional(),
+  /** Only items used by products made on this line. */
+  lineId: objectIdSchema.optional(),
   plantId: objectIdSchema.optional(),
 });
 

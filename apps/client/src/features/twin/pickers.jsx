@@ -5,7 +5,8 @@ import { useListSimulationsInfiniteQuery } from '../../store/simulationApi.js';
 import { formatShift } from '../simulations/format.js';
 import { inputClass } from '../line-designer/parts.jsx';
 
-export function LinePicker({ lines, value, onChange, className }) {
+/** The line select. `allowAll` adds "All lines" (value '' / null). */
+export function LinePicker({ lines, value, onChange, className, allowAll = false }) {
   return (
     <label className={cn('flex items-center gap-2 text-sm', className)}>
       <span className="text-muted">Line</span>
@@ -15,6 +16,7 @@ export function LinePicker({ lines, value, onChange, className }) {
         onChange={(e) => onChange(e.target.value)}
         disabled={lines.length === 0}
       >
+        {allowAll && <option value="">All lines</option>}
         {lines.map((l) => (
           <option key={l.id} value={l.id}>
             {l.name}

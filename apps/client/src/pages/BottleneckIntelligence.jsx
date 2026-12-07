@@ -28,6 +28,8 @@ import {
 } from '../features/bottlenecks/parts.jsx';
 import { inputClass } from '../features/line-designer/parts.jsx';
 import { PredictionPanel } from '../features/bottlenecks/PredictionPanel.jsx';
+import { useCurrentLine } from '../features/lines/useCurrentLine.js';
+import { LinePicker } from '../features/twin/pickers.jsx';
 import { PageTitle } from '../layout/PageTitle.jsx';
 
 const pct = (x) => `${Math.round((x ?? 0) * 100)}%`;
@@ -50,8 +52,12 @@ function PageSkeleton() {
 }
 
 /** Recent finished runs to pick from (newest first). */
-function RunPicker({ value, onChange, currentId }) {
-  const runs = useListSimulationsInfiniteQuery({ status: 'succeeded', limit: 30 });
+function RunPicker({ lineId, value, onChange, currentId }) {
+  const runs = useListSimulationsInfiniteQuery({
+    status: 'succeeded',
+    lineId: lineId ?? undefined,
+    limit: 30,
+  });
   const rows = useMemo(() => runs.data?.pages.flatMap((p) => p.data) ?? [], [runs.data]);
   return (
     <label className="flex items-center gap-2 text-sm">
@@ -171,8 +177,15 @@ function ShiftHistory({ shifts, truncated, onOpen, selectedId }) {
 export default function BottleneckIntelligence() {
   const [params, setParams] = useSearchParams();
   const runId = params.get('run') ?? '';
+  const current = useCurrentLine();
   const live = useRealtimeStatus() === 'live';
-  const { data, error, isLoading, isFetching, refetch } = useGetRunAnalysisQuery({ runId });
+  const { data, error, isLoading, isFetching, refetch } = useGetRunAnalysisQuery(
+    runId ? { runId } : { lineId: current.lineId ?? undefined },
+    // Wait for the lines so the remembered line is asked for; no line = the plant's latest run.
+    { skip: !runId && current.isLoading },
+  );
+  // A linked run shows its own line.
+  const lineId = (runId && data?.run.lineId) || current.lineId;
   const [shiftId, setShiftId] = useState(null);
   const endSec = (data?.run.shiftMinutes ?? 480) * 60;
   const replay = useReplay(endSec);
@@ -187,19 +200,29 @@ export default function BottleneckIntelligence() {
           Bottleneck Intelligence
         </PageTitle>
       </div>
+      <LinePicker
+        lines={current.lines}
+        value={lineId}
+        onChange={(line) => {
+          replay.reset();
+          setShiftId(null);
+          current.setLine(line, {});
+        }}
+      />
       <RunPicker
+        lineId={lineId}
         value={runId}
         currentId={data?.run.id}
         onChange={(id) => {
           replay.reset();
           setShiftId(null);
-          setParams(id ? { run: id } : {});
+          setParams(id ? { line: lineId, run: id } : { line: lineId });
         }}
       />
     </header>
   );
 
-  if (isLoading) {
+  if (isLoading || (!data && !error)) {
     return (
       <div className="space-y-4">
         {header}

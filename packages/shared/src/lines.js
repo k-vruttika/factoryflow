@@ -12,6 +12,19 @@ export const MACHINE_TYPES = Object.freeze({
   QC_INSPECTION: 'qcInspection',
   PACKER: 'packer',
   PALLETISER: 'palletiser',
+  // Solid packaging (biscuits, tablets)
+  FEEDER: 'feeder',
+  FORMER: 'former',
+  OVEN: 'oven',
+  COOLER: 'cooler',
+  WRAPPER: 'wrapper',
+  CARTONER: 'cartoner',
+  // Powder filling
+  SIFTER: 'sifter',
+  BLENDER: 'blender',
+  AUGER_FILLER: 'augerFiller',
+  CHECKWEIGHER: 'checkweigher',
+  CASE_PACKER: 'casePacker',
 });
 export const MACHINE_TYPE_VALUES = Object.freeze(Object.values(MACHINE_TYPES));
 
@@ -24,6 +37,17 @@ export const MACHINE_TYPE_LABELS = Object.freeze({
   qcInspection: 'QC Inspection',
   packer: 'Packer',
   palletiser: 'Palletiser',
+  feeder: 'Feeder',
+  former: 'Former',
+  oven: 'Oven / Dryer',
+  cooler: 'Cooling',
+  wrapper: 'Wrapper',
+  cartoner: 'Cartoner',
+  sifter: 'Sifter',
+  blender: 'Blender',
+  augerFiller: 'Auger Filler',
+  checkweigher: 'Checkweigher',
+  casePacker: 'Case Packer',
 });
 
 export const CYCLE_TIME_KINDS = Object.freeze([
@@ -200,6 +224,52 @@ export const MACHINE_DEFAULTS = Object.freeze({
     cycleTime: { kind: 'uniform', min: 1.8, max: 2.4 },
     mtbfMin: 1000,
     mttrMin: 30,
+  },
+  feeder: {
+    speed: 70,
+    cycleTime: { kind: 'normal', mean: 1, sd: 0.08 },
+    mtbfMin: 1200,
+    mttrMin: 10,
+  },
+  former: { speed: 65, cycleTime: { kind: 'normal', mean: 1, sd: 0.1 }, mtbfMin: 900, mttrMin: 15 },
+  oven: { speed: 50, cycleTime: { kind: 'normal', mean: 1, sd: 0.05 }, mtbfMin: 300, mttrMin: 25 },
+  cooler: { speed: 60, cycleTime: { kind: 'fixed', value: 1 }, mtbfMin: 1440, mttrMin: 10 },
+  wrapper: {
+    speed: 60,
+    cycleTime: { kind: 'normal', mean: 1, sd: 0.12 },
+    mtbfMin: 600,
+    mttrMin: 15,
+  },
+  cartoner: {
+    speed: 65,
+    cycleTime: { kind: 'normal', mean: 1, sd: 0.1 },
+    mtbfMin: 800,
+    mttrMin: 20,
+  },
+  sifter: {
+    speed: 45,
+    cycleTime: { kind: 'normal', mean: 1, sd: 0.1 },
+    mtbfMin: 1000,
+    mttrMin: 12,
+  },
+  blender: {
+    speed: 42,
+    cycleTime: { kind: 'uniform', min: 0.9, max: 1.1 },
+    mtbfMin: 1200,
+    mttrMin: 20,
+  },
+  augerFiller: {
+    speed: 38,
+    cycleTime: { kind: 'normal', mean: 1, sd: 0.08 },
+    mtbfMin: 900,
+    mttrMin: 15,
+  },
+  checkweigher: { speed: 50, cycleTime: { kind: 'fixed', value: 1 }, mtbfMin: 2000, mttrMin: 8 },
+  casePacker: {
+    speed: 48,
+    cycleTime: { kind: 'normal', mean: 1, sd: 0.1 },
+    mtbfMin: 700,
+    mttrMin: 20,
   },
 });
 
@@ -496,4 +566,36 @@ export const importReportSchema = z.object({
       errors: z.array(z.object({ field: z.string(), message: z.string() })),
     }),
   ),
+});
+
+/** GET /lines/overview: one compact row per line for the Command Center. */
+export const LINE_OVERVIEW_STATUSES = Object.freeze(['running', 'degraded', 'down']);
+export const lineOverviewSchema = z.object({
+  id: objectIdSchema,
+  name: z.string(),
+  description: z.string(),
+  machineCount: z.number().int(),
+  /** down: a machine is down; degraded: a machine is in maintenance; else running. */
+  status: z.enum(LINE_OVERVIEW_STATUSES),
+  machinesDown: z.array(z.object({ id: objectIdSchema, code: z.string(), name: z.string() })),
+  openWorkOrders: z.number().int(),
+  /** The latest finished run of the line, or null. */
+  run: z
+    .object({
+      id: objectIdSchema,
+      finishedAt: isoDateSchema.nullable(),
+      throughputPerHour: z.number().nullable(),
+      output: z.number().nullable(),
+    })
+    .nullable(),
+  /** Its primary bottleneck and its main disruption (process if none), or null. */
+  bottleneck: z
+    .object({
+      machineId: objectIdSchema,
+      code: z.string(),
+      name: z.string(),
+      share: z.number().nullable(),
+      cause: z.string().nullable(),
+    })
+    .nullable(),
 });

@@ -55,6 +55,7 @@ export function plantScoped(schema, { field = 'plantId' } = {}) {
       findOne: (filter, projection, options) => model.findOne(where(filter), projection, options),
       findById: (id, projection, options) => model.findOne(where({ _id: id }), projection, options),
       countDocuments: (filter) => model.countDocuments(where(filter)),
+      distinct: (field, filter) => model.distinct(field, where(filter)),
       exists: (filter) => model.exists(where(filter)),
       findOneAndUpdate: (filter, update, options) =>
         model.findOneAndUpdate(where(filter), update, options),

@@ -24,7 +24,15 @@ import {
 import { randomToken, sha256 } from '../lib/crypto.js';
 import { plantScope, requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { Invite, PasswordReset, Plant, RefreshToken, User, toUserDto } from '../models/index.js';
+import {
+  Invite,
+  Line,
+  PasswordReset,
+  Plant,
+  RefreshToken,
+  User,
+  toUserDto,
+} from '../models/index.js';
 import { diff, writeAudit } from '../services/audit.js';
 import { hashPassword, verifyPassword } from '../services/passwords.js';
 import {
@@ -152,6 +160,10 @@ export function createAuthRouter({ config, mailer, limiters }) {
   router.patch('/me', auth, plantScope, validate({ body: updateMeSchema }), async (req, res) => {
     const user = await User.findById(req.user.id);
     const before = { name: user.name };
+    const lineId = req.valid.body.preferredLineId;
+    if (lineId && !(await Line.exists({ _id: lineId, plantId: user.plantId }))) {
+      throw notFound('Line not found');
+    }
     Object.assign(user, req.valid.body);
     await user.save();
     if (req.valid.body.name && req.valid.body.name !== before.name) {

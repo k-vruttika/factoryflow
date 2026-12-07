@@ -26,6 +26,7 @@ import {
 } from '../../store/maintenanceApi.js';
 import { FormError } from '../../pages/auth/AuthLayout.jsx';
 import { inputClass } from '../line-designer/parts.jsx';
+import { useLineNames } from '../lines/useCurrentLine.js';
 
 export const PRIORITY_TONE = {
   low: 'neutral',
@@ -44,6 +45,7 @@ function age(iso) {
 }
 
 function Card({ wo, onOpen, selected }) {
+  const lineName = useLineNames();
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: wo.id,
     data: { wo },
@@ -78,6 +80,7 @@ function Card({ wo, onOpen, selected }) {
           </span>
           <span className="mt-1 block font-medium leading-snug">{wo.title}</span>
           <span className="mt-1 block text-2xs text-muted">
+            {lineName(wo.lineId) && <>{lineName(wo.lineId)} · </>}
             <span className="font-mono">{wo.machine.code}</span> {wo.machine.name} ·{' '}
             {age(wo.createdAt)}
           </span>
@@ -231,6 +234,7 @@ export function MoveDialog({ move, technicians, onConfirm, onClose }) {
 
 /** A work order's details and history, with "Move to" as the keyboard-friendly alternative. */
 export function WorkOrderDetails({ wo, onMove }) {
+  const lineName = useLineNames();
   const targets = ['open', 'assigned', 'in_progress', 'done', 'cancelled'].filter(
     (s) =>
       s !== wo.status && moveProblem(wo.status, s, { assigneeId: 'x', resolution: 'x' }) === null,
@@ -248,6 +252,7 @@ export function WorkOrderDetails({ wo, onMove }) {
         <dt className="text-muted">Machine</dt>
         <dd>
           <span className="font-mono">{wo.machine.code}</span> {wo.machine.name}
+          {lineName(wo.lineId) && <span className="text-muted"> · {lineName(wo.lineId)}</span>}
         </dd>
         <dt className="text-muted">Technician</dt>
         <dd>{wo.assignee?.name ?? 'Unassigned'}</dd>

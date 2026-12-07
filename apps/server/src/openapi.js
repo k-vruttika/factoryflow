@@ -65,6 +65,7 @@ import {
   lineListQuerySchema,
   lineSchema,
   lineSummarySchema,
+  lineOverviewSchema,
   machineListQuerySchema,
   machineSchema,
   productListQuerySchema,
@@ -114,6 +115,7 @@ const components = {
     Health: schema(healthResponseSchema),
     Line: schema(lineSchema),
     LineSummary: schema(lineSummarySchema),
+    LineOverview: schema(lineOverviewSchema),
     Machine: schema(machineSchema),
     Product: schema(productSchema),
     ImportReport: schema(importReportSchema),
@@ -1004,6 +1006,24 @@ const paths = {
         201: ok('Created', obj('line', 'Line')),
         ...common,
         409: err('A line with this name exists in the plant'),
+      },
+    },
+  },
+  '/lines/overview': {
+    get: {
+      tags: ['Lines'],
+      summary:
+        'Compact status of every line: state, open work orders, latest throughput and bottleneck',
+      description:
+        'Plant-scoped, ordered by name. Status is down when a machine is down, degraded when one ' +
+        'is in maintenance. Throughput and bottleneck come from the latest finished run.',
+      security: bearer,
+      responses: {
+        200: ok('One row per line', {
+          type: 'object',
+          properties: { data: { type: 'array', items: ref('LineOverview') } },
+        }),
+        ...common,
       },
     },
   },

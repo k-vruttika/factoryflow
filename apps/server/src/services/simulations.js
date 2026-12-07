@@ -95,6 +95,42 @@ async function replaceRunEvents(run, docs) {
  * Infrastructure errors are rethrown so Agenda retries with backoff; engine input errors and
  * the last retry mark the run failed.
  */
+/**
+ * Store a finished simulation: its events, bottleneck shifts (linked to their records) and
+ * KPIs. `filter` guards the final write (the job runner passes the attempt); when it no longer
+ * matches (cancelled meanwhile) the events are dropped again and null is returned. Used by the
+ * job runner and the seed.
+ */
+export async function storeRunResult(
+  run,
+  result,
+  { filter = { _id: run._id }, startedAt = Date.now() } = {},
+) {
+  await replaceRunEvents(run, buildRunEvents(run, result.first));
+  const bottleneck = result.bottleneck ? runBottleneckSummary(run, result.bottleneck) : null;
+  await replaceShifts(run._id, await linkRecords(run, buildShiftDocs(run, result.bottleneck)));
+  const kpis = Object.fromEntries(Object.entries(result.kpis).map(([k, s]) => [k, s.mean]));
+  const saved = await SimulationRun.updateOne(filter, {
+    $set: {
+      status: RUN_STATUSES.SUCCEEDED,
+      kpis,
+      ci: result.kpis,
+      machines: result.machines,
+      perReplication: result.perReplication,
+      bottleneck,
+      progress: { completed: result.replications, total: run.replications },
+      finishedAt: new Date(),
+      durationMs: Date.now() - startedAt,
+      error: null,
+    },
+  });
+  if (saved.matchedCount === 0) {
+    await clearRunOutputs(run._id);
+    return null;
+  }
+  return { kpis, bottleneck };
+}
+
 export async function processRun({ job, pool, local, logger, maxRetries }) {
   const { runId, attempt } = job.attrs.data;
   const run = await SimulationRun.findOneAndUpdate(
@@ -160,31 +196,11 @@ export async function processRun({ job, pool, local, logger, maxRetries }) {
     );
     await writing;
     if (ctrl.signal.aborted) return;
-    await replaceRunEvents(run, buildRunEvents(run, result.first));
-    const bottleneck = result.bottleneck ? runBottleneckSummary(run, result.bottleneck) : null;
-    await replaceShifts(run._id, await linkRecords(run, buildShiftDocs(run, result.bottleneck)));
-    const kpis = Object.fromEntries(Object.entries(result.kpis).map(([k, s]) => [k, s.mean]));
-    const saved = await SimulationRun.updateOne(mine, {
-      $set: {
-        status: RUN_STATUSES.SUCCEEDED,
-        kpis,
-        ci: result.kpis,
-        machines: result.machines,
-        perReplication: result.perReplication,
-        bottleneck,
-        progress: { completed: result.replications, total: run.replications },
-        finishedAt: new Date(),
-        durationMs: Date.now() - started,
-        error: null,
-      },
-    });
-    // Cancelled while the results were being written: drop the events again.
-    if (saved.matchedCount === 0) {
-      await clearRunOutputs(run._id);
-      return;
-    }
-    announceStatus({ ...run, status: RUN_STATUSES.SUCCEEDED }, { kpis });
-    if (bottleneck) await announceShifts(run, bottleneck);
+    // Cancelled while the results were being written: nothing is stored.
+    const stored = await storeRunResult(run, result, { filter: mine, startedAt: started });
+    if (!stored) return;
+    announceStatus({ ...run, status: RUN_STATUSES.SUCCEEDED }, { kpis: stored.kpis });
+    if (stored.bottleneck) await announceShifts(run, stored.bottleneck);
   } catch (err) {
     await writing.catch(() => {});
     if (err instanceof SimulationCancelled || ctrl.signal.aborted) return;

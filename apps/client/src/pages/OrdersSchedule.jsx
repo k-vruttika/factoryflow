@@ -19,7 +19,7 @@ import {
 import { useCan } from '../auth/hooks.js';
 import { cn } from '../lib/cn.js';
 import { errorMessage } from '../store/api.js';
-import { useListLinesInfiniteQuery } from '../store/factoryApi.js';
+import { useCurrentLine, useLineNames } from '../features/lines/useCurrentLine.js';
 import {
   useDeleteOrderMutation,
   useGetScheduleQuery,
@@ -197,12 +197,19 @@ function ScheduleTab({ lineId, lines, onLine }) {
   );
 }
 
-function OrdersTab({ lineId }) {
+function OrdersTab({ lineId, lines, onLine, scheduleLineId }) {
   const { toast } = useToast();
   const canManage = useCan(PERMISSIONS.MANAGE_ORDERS);
+  const lineName = useLineNames();
   const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
-  const orders = useListOrdersInfiniteQuery({ status, q, limit: 50, sort: 'dueDate' });
+  const orders = useListOrdersInfiniteQuery({
+    status,
+    q,
+    lineId: lineId ?? undefined,
+    limit: 50,
+    sort: 'dueDate',
+  });
   const rows = useMemo(() => orders.data?.pages.flatMap((p) => p.data) ?? [], [orders.data]);
   const [editing, setEditing] = useState(null); // {} new, order to edit
   const [scheduling, setScheduling] = useState(null);
@@ -241,6 +248,12 @@ function OrdersTab({ lineId }) {
       sortable: true,
     },
     { key: 'product', header: 'Product', render: (o) => o.product.name },
+    {
+      key: 'line',
+      header: 'Line',
+      nowrap: true,
+      render: (o) => lineName(o.lineId) || <span className="text-muted">Not scheduled</span>,
+    },
     {
       key: 'qty',
       header: 'Quantity',
@@ -350,6 +363,7 @@ function OrdersTab({ lineId }) {
           aria-label="Search orders"
           className={cn(inputClass, 'w-64')}
         />
+        <LinePicker lines={lines} value={lineId} onChange={onLine} allowAll />
         <label className="flex items-center gap-2 text-sm">
           <span className="text-muted">Status</span>
           <select
@@ -379,9 +393,9 @@ function OrdersTab({ lineId }) {
         loading={orders.isLoading}
         error={orders.error ? errorMessage(orders.error) : null}
         onRetry={orders.refetch}
-        emptyTitle={status || q ? 'No orders match' : 'No orders yet'}
+        emptyTitle={status || q || lineId ? 'No orders match' : 'No orders yet'}
         emptyDescription={
-          status || q ? undefined : 'Create a production order to plan it on a line.'
+          status || q || lineId ? undefined : 'Create a production order to plan it on a line.'
         }
       />
       {orders.hasNextPage && (
@@ -399,7 +413,7 @@ function OrdersTab({ lineId }) {
       {scheduling && (
         <ScheduleModal
           order={scheduling}
-          defaultLineId={lineId}
+          defaultLineId={lineId ?? scheduleLineId}
           onClose={() => setScheduling(null)}
         />
       )}
@@ -412,14 +426,21 @@ function OrdersTab({ lineId }) {
 export default function OrdersSchedule() {
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'orders' ? 'orders' : 'schedule';
-  const lines = useListLinesInfiniteQuery({ limit: 50 });
-  const lineList = lines.data?.pages.flatMap((p) => p.data) ?? [];
-  const lineId = params.get('line') || lineList[0]?.id || '';
+  // Orders can show all lines; the schedule is always one line's.
+  const current = useCurrentLine({ allowAll: true });
+  const lines = current;
+  const lineList = current.lines;
+  const lineId = current.lineId ?? lineList[0]?.id ?? '';
   const set = (next) =>
     setParams(
-      Object.fromEntries(
-        Object.entries({ tab, line: params.get('line'), ...next }).filter(([, v]) => v),
-      ),
+      (prev) => {
+        const out = new URLSearchParams(prev);
+        for (const [k, v] of Object.entries(next)) {
+          if (v) out.set(k, v);
+          else out.delete(k);
+        }
+        return out;
+      },
       { replace: true },
     );
 
@@ -443,11 +464,16 @@ export default function OrdersSchedule() {
               />
             </Panel>
           ) : (
-            <ScheduleTab lineId={lineId} lines={lineList} onLine={(line) => set({ line })} />
+            <ScheduleTab lineId={lineId} lines={lineList} onLine={current.setLine} />
           )}
         </TabsContent>
         <TabsContent value="orders">
-          <OrdersTab lineId={lineId} />
+          <OrdersTab
+            lineId={current.lineId}
+            lines={lineList}
+            onLine={current.setLine}
+            scheduleLineId={lineId}
+          />
         </TabsContent>
       </Tabs>
     </div>

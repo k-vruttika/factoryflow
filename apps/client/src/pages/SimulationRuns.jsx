@@ -41,6 +41,8 @@ import {
 } from '../store/simulationApi.js';
 import { FormError } from './auth/AuthLayout.jsx';
 import { useLivePolling } from '../realtime/client.js';
+import { useCurrentLine, useLineNames } from '../features/lines/useCurrentLine.js';
+import { LinePicker } from '../features/twin/pickers.jsx';
 import { PageTitle } from '../layout/PageTitle.jsx';
 
 export const MAX_COMPARE = 3;
@@ -276,11 +278,15 @@ function ActiveRun({ runId, onCleared }) {
   );
 }
 
-function RecentRuns({ selected, onToggle }) {
+function RecentRuns({ lineId, selected, onToggle }) {
   const navigate = useNavigate();
+  const lineName = useLineNames();
   const [anyActive, setAnyActive] = useState(false);
   const poll = useLivePolling(anyActive, { fallbackMs: 2000 });
-  const runs = useListSimulationsInfiniteQuery({ limit: 20 }, { pollingInterval: poll });
+  const runs = useListSimulationsInfiniteQuery(
+    { limit: 20, lineId: lineId ?? undefined },
+    { pollingInterval: poll },
+  );
   const rows = useMemo(() => runs.data?.pages.flatMap((p) => p.data) ?? [], [runs.data]);
   const active = rows.some(isActive);
   useEffect(() => setAnyActive(active), [active]);
@@ -315,6 +321,12 @@ function RecentRuns({ selected, onToggle }) {
           <span className="font-mono text-2xs text-muted">v{run.scenarioVersion}</span>
         </Link>
       ),
+    },
+    {
+      key: 'line',
+      header: 'Line',
+      nowrap: true,
+      render: (run) => lineName(run.lineId) || '—',
     },
     { key: 'seed', header: 'Seed', mono: true, align: 'right' },
     {
@@ -408,7 +420,8 @@ function RecentRuns({ selected, onToggle }) {
 export default function SimulationRuns() {
   const [params, setParams] = useSearchParams();
   const activeId = params.get('run');
-  const scenarios = useListScenariosQuery();
+  const current = useCurrentLine({ allowAll: true });
+  const scenarios = useListScenariosQuery(current.lineId ? { lineId: current.lineId } : undefined);
   const [selected, setSelected] = useState([]);
   const toggle = (id) =>
     setSelected((s) =>
@@ -418,7 +431,16 @@ export default function SimulationRuns() {
   return (
     <div className="space-y-4">
       <div className="space-y-3">
-        <PageTitle pageId="simulation-runs">Simulation Runs</PageTitle>
+        <div className="flex flex-wrap items-center gap-3">
+          <PageTitle pageId="simulation-runs">Simulation Runs</PageTitle>
+          <LinePicker
+            className="ml-auto"
+            lines={current.lines}
+            value={current.lineId}
+            onChange={(line) => current.setLine(line, {})}
+            allowAll
+          />
+        </div>
         <SimNav />
       </div>
       <div className="grid grid-cols-[22rem_minmax(0,1fr)] items-start gap-4">
@@ -441,6 +463,7 @@ export default function SimulationRuns() {
               />
             ) : (
               <RunConsole
+                key={current.lineId ?? 'all'}
                 scenarios={scenarios.data}
                 onQueued={(run) =>
                   setParams(
@@ -461,7 +484,7 @@ export default function SimulationRuns() {
             </Panel>
           )}
         </div>
-        <RecentRuns selected={selected} onToggle={toggle} />
+        <RecentRuns lineId={current.lineId} selected={selected} onToggle={toggle} />
       </div>
     </div>
   );

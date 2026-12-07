@@ -24,6 +24,15 @@ export const factoryApi = baseApi.injectEndpoints({
       }),
       providesTags: [{ type: 'Lines', id: 'LIST' }],
     }),
+    /** One compact row per line (status, latest throughput, bottleneck) for the Command Center. */
+    getLineOverview: build.query({
+      query: () => '/lines/overview',
+      transformResponse: (body) => body.data,
+      providesTags: [
+        { type: 'Lines', id: 'LIST' },
+        { type: 'Lines', id: 'OVERVIEW' },
+      ],
+    }),
     getLine: build.query({
       query: (id) => `/lines/${id}`,
       transformResponse: (body) => body.line,
@@ -139,6 +148,7 @@ export const factoryApi = baseApi.injectEndpoints({
 
 export const {
   useListLinesInfiniteQuery,
+  useGetLineOverviewQuery,
   useGetLineQuery,
   useCreateLineMutation,
   useSaveLineMutation,

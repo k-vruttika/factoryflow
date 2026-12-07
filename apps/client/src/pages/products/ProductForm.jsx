@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm, useFormContext, useWatch } from 'react-hook-form';
 import { ArrowLeft, ImagePlus, Trash2 } from 'lucide-react';
 import {
   CONTAINER_LABELS,
@@ -39,6 +39,7 @@ import {
   useUpdateProductMutation,
   useUploadProductImageMutation,
 } from '../../store/factoryApi.js';
+import { useLines } from '../../features/lines/useCurrentLine.js';
 import { ProductThumb, TYPE_ICONS } from '../../features/products/ProductThumb.jsx';
 import {
   TYPE_FIELDS,
@@ -55,6 +56,43 @@ const TYPE_HINTS = {
 };
 
 /** Type picker (create only): three large radio cards. */
+
+/** The lines that make this product (checkboxes; stored as `lineIds`). */
+function LinesField({ disabled }) {
+  const { lines, isLoading } = useLines();
+  const { watch, setValue } = useFormContext();
+  const chosen = watch('lineIds') ?? [];
+  const toggle = (id) =>
+    setValue('lineIds', chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id], {
+      shouldDirty: true,
+    });
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-sm font-medium">Made on lines</legend>
+      {isLoading ? (
+        <p className="text-2xs text-muted">Loading lines…</p>
+      ) : lines.length === 0 ? (
+        <p className="text-2xs text-muted">No lines yet.</p>
+      ) : (
+        <div className="flex flex-wrap gap-4">
+          {lines.map((l) => (
+            <label key={l.id} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-[rgb(var(--text))] disabled:opacity-50"
+                checked={chosen.includes(l.id)}
+                onChange={() => toggle(l.id)}
+                disabled={disabled}
+              />
+              {l.name}
+            </label>
+          ))}
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
 function TypePicker({ value, onChange, disabled }) {
   return (
     <fieldset disabled={disabled}>
@@ -223,6 +261,7 @@ function ProductFields({ form, editing, product, disabled }) {
         />
       </div>
       <TextareaField name="description" label="Description" disabled={disabled} />
+      <LinesField disabled={disabled} />
 
       <section aria-labelledby="fill-heading" className="space-y-3 rounded-md border p-4">
         <h2 id="fill-heading" className="text-sm font-medium">

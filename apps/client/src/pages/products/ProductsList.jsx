@@ -16,6 +16,7 @@ import { useCan } from '../../auth/hooks.js';
 import { formatDateTime } from '../../lib/format.js';
 import { errorMessage } from '../../store/api.js';
 import { useListProductsInfiniteQuery } from '../../store/factoryApi.js';
+import { useLineNames, useLines } from '../../features/lines/useCurrentLine.js';
 import { ProductThumb } from '../../features/products/ProductThumb.jsx';
 import { PageTitle } from '../../layout/PageTitle.jsx';
 
@@ -36,10 +37,13 @@ export default function ProductsList() {
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
   const [container, setContainer] = useState('');
+  const [lineId, setLineId] = useState('');
+  const { lines } = useLines();
+  const lineName = useLineNames();
   const q = useDebounced(search.trim());
-  const products = useListProductsInfiniteQuery({ q, type, container, limit: 25 });
+  const products = useListProductsInfiniteQuery({ q, type, container, lineId, limit: 25 });
   const rows = useMemo(() => products.data?.pages.flatMap((p) => p.data) ?? [], [products.data]);
-  const filtered = Boolean(q || type || container);
+  const filtered = Boolean(q || type || container || lineId);
   const containers = type ? CONTAINERS[type] : Object.keys(CONTAINER_LABELS);
 
   const columns = [
@@ -62,6 +66,14 @@ export default function ProductsList() {
       header: 'Type',
       sortable: true,
       render: (p) => <Badge>{PRODUCT_TYPE_LABELS[p.type]}</Badge>,
+    },
+    {
+      key: 'lines',
+      header: 'Lines',
+      render: (p) =>
+        (p.lineIds ?? []).map(lineName).filter(Boolean).join(', ') || (
+          <span className="text-muted">None</span>
+        ),
     },
     {
       key: 'container',
@@ -151,6 +163,21 @@ export default function ProductsList() {
                 {containers.map((c) => (
                   <option key={c} value={c}>
                     {CONTAINER_LABELS[c]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span className="sr-only">Filter by line</span>
+              <select
+                className={filterClass}
+                value={lineId}
+                onChange={(e) => setLineId(e.target.value)}
+              >
+                <option value="">All lines</option>
+                {lines.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
                   </option>
                 ))}
               </select>

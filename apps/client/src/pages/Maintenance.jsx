@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CalendarClock, Plus, Wrench } from 'lucide-react';
 import {
@@ -18,6 +18,8 @@ import {
 } from '../components/ui';
 import { formatDateTime } from '../lib/format.js';
 import { errorMessage } from '../store/api.js';
+import { useCurrentLine, useLineNames } from '../features/lines/useCurrentLine.js';
+import { LinePicker } from '../features/twin/pickers.jsx';
 import { PageTitle } from '../layout/PageTitle.jsx';
 import {
   useGetBoardQuery,
@@ -38,7 +40,7 @@ import {
 
 const STATUS_LABEL = { running: 'Running', down: 'Down', maintenance: 'In maintenance' };
 
-function BoardTab({ selectedId, onSelect }) {
+function BoardTab({ lineId, selectedId, onSelect }) {
   const { toast } = useToast();
   const board = useGetBoardQuery();
   const techs = useGetTechniciansQuery();
@@ -47,6 +49,11 @@ function BoardTab({ selectedId, onSelect }) {
   const [pending, setPending] = useState(null); // { wo, to }
   const [creating, setCreating] = useState(false);
   const technicians = techs.data ?? [];
+  const workOrders = useMemo(
+    () => (board.data ?? []).filter((w) => !lineId || w.lineId === lineId),
+    [board.data, lineId],
+  );
+  const lineMachines = (machines.data ?? []).filter((m) => !lineId || m.lineId === lineId);
   const selected = board.data?.find((w) => w.id === selectedId) ?? null;
 
   async function send(wo, to, extra = {}) {
@@ -91,12 +98,12 @@ function BoardTab({ selectedId, onSelect }) {
     <div className="grid grid-cols-[minmax(0,1fr)_16rem] items-start gap-4">
       <div className="space-y-3">
         <div className="flex justify-end">
-          <Button onClick={() => setCreating(true)} disabled={!machines.data?.length}>
+          <Button onClick={() => setCreating(true)} disabled={!lineMachines.length}>
             <Plus className="h-4 w-4" aria-hidden="true" />
             New work order
           </Button>
         </div>
-        {board.data.length === 0 ? (
+        {workOrders.length === 0 ? (
           <Panel>
             <EmptyState
               icon={Wrench}
@@ -106,7 +113,7 @@ function BoardTab({ selectedId, onSelect }) {
           </Panel>
         ) : (
           <Board
-            workOrders={board.data}
+            workOrders={workOrders}
             onDrop={onDrop}
             onOpen={onSelect}
             selectedId={selectedId}
@@ -155,7 +162,7 @@ function BoardTab({ selectedId, onSelect }) {
       )}
       {creating && (
         <NewWorkOrderDialog
-          machines={machines.data ?? []}
+          machines={lineMachines}
           technicians={technicians}
           onClose={() => setCreating(false)}
         />
@@ -172,8 +179,9 @@ function BoardTab({ selectedId, onSelect }) {
   );
 }
 
-function MachinesTab() {
+function MachinesTab({ lineId }) {
   const machines = useGetMachineStatusQuery();
+  const rows = machines.data?.filter((m) => !lineId || m.lineId === lineId);
   const [reporting, setReporting] = useState(null);
   const columns = [
     {
@@ -215,7 +223,7 @@ function MachinesTab() {
       <DataTable
         caption="Machine status"
         columns={columns}
-        rows={machines.data}
+        rows={rows}
         loading={machines.isLoading}
         error={machines.error ? errorMessage(machines.error) : null}
         onRetry={machines.refetch}
@@ -229,9 +237,11 @@ function MachinesTab() {
   );
 }
 
-function PreventiveTab() {
+function PreventiveTab({ lineId }) {
   const { toast } = useToast();
   const plan = useGetPreventiveQuery();
+  const lineName = useLineNames();
+  const rows = plan.data?.filter((p) => !lineId || p.lineId === lineId);
   const [run, runState] = usePlanPreventiveMutation();
   const columns = [
     {
@@ -243,6 +253,7 @@ function PreventiveTab() {
         </span>
       ),
     },
+    { key: 'line', header: 'Line', render: (p) => p.lineName ?? lineName(p.lineId) },
     { key: 'mtbf', header: 'MTBF', align: 'right', mono: true, render: (p) => `${p.mtbfMin} min` },
     {
       key: 'interval',
@@ -304,7 +315,7 @@ function PreventiveTab() {
       <DataTable
         caption="Preventive plan"
         columns={columns}
-        rows={plan.data}
+        rows={rows}
         getRowId={(p) => p.machine.id}
         loading={plan.isLoading}
         error={plan.error ? errorMessage(plan.error) : null}
@@ -320,12 +331,17 @@ export default function Maintenance() {
   const [params, setParams] = useSearchParams();
   const tab = ['machines', 'preventive'].includes(params.get('tab')) ? params.get('tab') : 'board';
   const selectedId = params.get('wo');
+  const current = useCurrentLine({ allowAll: true });
+  const lineParam = params.get('line');
   const set = (next) =>
     setParams(
       Object.fromEntries(
-        Object.entries({ tab: tab === 'board' ? null : tab, wo: selectedId, ...next }).filter(
-          ([, v]) => v,
-        ),
+        Object.entries({
+          tab: tab === 'board' ? null : tab,
+          wo: selectedId,
+          line: lineParam,
+          ...next,
+        }).filter(([, v]) => v),
       ),
       {
         replace: true,
@@ -333,7 +349,16 @@ export default function Maintenance() {
     );
   return (
     <div className="space-y-4">
-      <PageTitle pageId="maintenance">Maintenance</PageTitle>
+      <div className="flex flex-wrap items-center gap-3">
+        <PageTitle pageId="maintenance">Maintenance</PageTitle>
+        <LinePicker
+          className="ml-auto"
+          lines={current.lines}
+          value={current.lineId}
+          onChange={current.setLine}
+          allowAll
+        />
+      </div>
       <Tabs value={tab} onValueChange={(v) => set({ tab: v === 'board' ? null : v, wo: null })}>
         <TabsList aria-label="Maintenance">
           <TabsTrigger value="board">Work orders</TabsTrigger>
@@ -341,13 +366,17 @@ export default function Maintenance() {
           <TabsTrigger value="preventive">Preventive plan</TabsTrigger>
         </TabsList>
         <TabsContent value="board">
-          <BoardTab selectedId={selectedId} onSelect={(wo) => set({ wo })} />
+          <BoardTab
+            lineId={current.lineId}
+            selectedId={selectedId}
+            onSelect={(wo) => set({ wo })}
+          />
         </TabsContent>
         <TabsContent value="machines">
-          <MachinesTab />
+          <MachinesTab lineId={current.lineId} />
         </TabsContent>
         <TabsContent value="preventive">
-          <PreventiveTab />
+          <PreventiveTab lineId={current.lineId} />
         </TabsContent>
       </Tabs>
     </div>

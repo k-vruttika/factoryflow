@@ -274,6 +274,8 @@ export const createReportSchema = z
 export const reportListQuerySchema = listQuerySchema.extend({
   sort: sortSchema(['createdAt']).default('-createdAt'),
   type: z.enum(REPORT_TYPES).optional(),
+  /** Only reports of this line (plant-wide reports have no line). */
+  lineId: objectIdSchema.optional(),
   plantId: objectIdSchema.optional(),
 });
 

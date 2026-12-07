@@ -1510,3 +1510,89 @@ take about 400 simulated shifts (a minute or two); lower "Generations" for a qui
   search. Machine cost is a linear price per unit/min, the same for every machine.
 - One optimisation at a time per API process; a restart fails a running one (start it again).
 - The cost figures are inputs, not plant data.
+
+## Three production lines across all modules
+
+**Built**
+
+- Seed (`apps/server/src/seed.js`, `seed-lines.js`): three lines in the demo plant, each
+  connected in flow order in the designer layout, with realistic parameters and its own
+  typical disruption.
+  - Line A, liquid bottling: Rinser → Filler → Capper → Labeller → QC → Packer, cases of 12.
+    Typical bottleneck: rework (QC rejects 16% back to the Labeller).
+  - Line B, solid: Feeder → Former → Oven / Dryer → Cooling → QC → Wrapper → Cartoner, cartons
+    of 24. Typical bottleneck: Oven breakdowns.
+  - Line C, powder: Sifter → Blender → Auger Filler → Sealer → Checkweigher → QC → Case
+    Packer, cases of 6. Typical bottleneck: Auger Filler changeovers between products.
+  - An older five-machine Line A is upgraded in place: existing machine ids and codes stay
+    (so old runs, work orders and logs still link), the Capper is added as M06, the layout is
+    rebuilt and the line version bumped (audited). Its old 5-machine baseline scenario is
+    kept; the new one is "Line A baseline (6 machines)". Retrain Line A's prediction model.
+  - Per line: two products (six in all) and their packaging BOM (14 items), a baseline
+    scenario and a finished 5-replication baseline run, orders and scheduled batches, QC
+    inspections, a breakdown work order (Line C's left in progress), 30 days of shift logs
+    with the line's typical losses, and an OEE report. Notifications and audit entries come
+    from the same services the app uses. Re-runnable and deterministic: a second run adds
+    nothing.
+- New machine types: feeder, former, oven, cooler, wrapper, cartoner, sifter, blender,
+  auger filler, checkweigher, case packer (defaults and designer icons).
+- Server:
+  - `GET /lines/overview`: per line, status (down / in maintenance / running from machine
+    states), open work orders, the latest finished run's throughput and its primary
+    bottleneck with its main disruption.
+  - Users have `preferredLineId` (PATCH `/auth/me`, must be a line of their plant).
+  - Products have `lineIds` (the lines that make them); `?lineId=` filters products,
+    inventory (items used by the line's products), orders (the line's orders plus drafts of
+    its products), work orders and reports.
+  - Breakdown and maintenance alerts, breakdown work order titles and QC hold alerts name the
+    line (machine codes repeat across lines).
+- Client:
+  - `useCurrentLine`: `?line=` wins, else the user's remembered line, else all lines (pages
+    that aggregate) or the first line. A choice is saved on the profile, so it follows the
+    user across pages and sessions.
+  - Line selector on Command Center, 3D Factory, Simulation Runs, Bottleneck Intelligence,
+    AI Analysis, Orders and Schedule, OEE Analytics, QC Station, Maintenance, Reports and
+    Inventory. "All lines" on OEE, Inventory, Orders, Simulation Runs, Maintenance and
+    Reports.
+  - Line names in the orders, runs, reports, products and preventive plan tables and on work
+    order cards.
+  - Command Center: a compact three-line overview (status, throughput, bottleneck and cause)
+    above the selected line's detail; a card selects its line.
+  - Product form: "Made on lines"; Products filter by line.
+- Tests:
+  - server 234: the seed (three connected lines, upgrade in place keeping ids, every module
+    has data per line, typical cause per line, idempotent), the overview, the remembered line,
+    the line filters, product line validation
+  - client 194: remembered line, `?line=` wins, All lines, line names, the overview cards
+  - E2E 20/20: Command Center shows three lines and the chosen line follows to another page
+- Browser checks (throwaway script, 1440 px, seeded dev data). All 16 pass:
+  1. overview shows Line A Labeller rework, Line B Oven breakdown, Line C Auger changeover
+  2. a card switches the detail
+  3. 3D Factory opens on the remembered line
+  4. Simulation Runs: All lines with a Line column
+  5. Bottleneck Intelligence on Line B shows Oven breakdowns
+  6. AI Analysis follows the line
+  7. Line C schedule
+  8. Orders, All lines
+  9. OEE, All lines and per line
+  10. Maintenance filter and line names on cards
+  11. Reports by line
+  12. Line Designer lists the three lines and opens Line B
+  13. Products and Inventory by line
+  14. the remembered line in a new browser session
+  15. QC Station (QC inspector) on Line B
+  16. no page errors
+
+  The check found and fixed: the designer palette crashed for the new machine types (no
+  icons); the overview badge showed "Normal processing" instead of the main disruption.
+
+**How to run**
+
+`npm run seed` (safe on an existing database: Line A is upgraded in place), then `npm run dev`.
+
+**Known gaps**
+
+- Notifications created before this change do not name the line.
+- The 3D twin draws every machine type with the same model.
+- The dev database's Line A Labeller is still down from an earlier test (an open breakdown);
+  close its work order on the Maintenance board to bring the line back to running.

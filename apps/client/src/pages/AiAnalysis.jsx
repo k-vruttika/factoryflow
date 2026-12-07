@@ -36,6 +36,8 @@ import {
 } from '../store/aiApi.js';
 import { formatChange, formatGain, formatGainCi } from '../features/ai/format.js';
 import { inputClass } from '../features/line-designer/parts.jsx';
+import { useCurrentLine } from '../features/lines/useCurrentLine.js';
+import { LinePicker } from '../features/twin/pickers.jsx';
 import { PageTitle } from '../layout/PageTitle.jsx';
 
 const P = PERMISSIONS;
@@ -402,12 +404,27 @@ function SuggestionsPanel({ runId, shifts }) {
 /** /ai-analysis: chat beside the run, verified vs rejected suggestions (module 09). */
 export default function AiAnalysis() {
   const [params, setParams] = useSearchParams();
-  const runs = useListSimulationsInfiniteQuery({ status: 'succeeded', limit: 50 });
+  const current = useCurrentLine();
+  const asked = params.get('run');
+  const linked = useGetRunAnalysisQuery({ runId: asked }, { skip: !asked });
+  // A linked run shows its own line.
+  const lineId = (asked && linked.data?.run.lineId) || current.lineId;
+  const runs = useListSimulationsInfiniteQuery(
+    { status: 'succeeded', lineId: lineId ?? undefined, limit: 50 },
+    { skip: current.isLoading || (asked && linked.isLoading) },
+  );
   const runList = runs.data?.pages.flatMap((p) => p.data) ?? [];
-  const runId = params.get('run') || runList[0]?.id || '';
+  const runId = asked || runList[0]?.id || '';
   const analysis = useGetRunAnalysisQuery({ runId }, { skip: !runId });
+  const linePicker = (
+    <LinePicker
+      lines={current.lines}
+      value={lineId}
+      onChange={(line) => current.setLine(line, {})}
+    />
+  );
 
-  if (runs.isLoading) {
+  if (current.isLoading || runs.isLoading || (asked && linked.isLoading)) {
     return (
       <Page>
         <Skeleton className="h-96 w-full" />
@@ -423,12 +440,12 @@ export default function AiAnalysis() {
   }
   if (!runId) {
     return (
-      <Page>
+      <Page actions={linePicker}>
         <Panel>
           <EmptyState
             icon={Bot}
             title="No finished runs yet"
-            description="The assistant explains a finished simulation run. Run a scenario first."
+            description="The assistant explains a finished simulation run of this line. Run a scenario first."
             action={<ButtonLink to="/simulation-runs">Go to Simulation Runs</ButtonLink>}
           />
         </Panel>
@@ -442,21 +459,24 @@ export default function AiAnalysis() {
   return (
     <Page
       actions={
-        <label className="flex items-center gap-2 text-sm">
-          <span className="text-muted">Run</span>
-          <select
-            className={cn(inputClass, 'w-80')}
-            value={runId}
-            onChange={(e) => setParams({ run: e.target.value }, { replace: true })}
-          >
-            {!runList.some((r) => r.id === runId) && <option value={runId}>Selected run</option>}
-            {runList.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.scenarioName} · seed {r.seed} · {new Date(r.createdAt).toLocaleString('en-IN')}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="flex items-center gap-3">
+          {linePicker}
+          <label className="flex items-center gap-2 text-sm">
+            <span className="text-muted">Run</span>
+            <select
+              className={cn(inputClass, 'w-80')}
+              value={runId}
+              onChange={(e) => setParams({ line: lineId, run: e.target.value }, { replace: true })}
+            >
+              {!runList.some((r) => r.id === runId) && <option value={runId}>Selected run</option>}
+              {runList.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.scenarioName} · seed {r.seed} · {new Date(r.createdAt).toLocaleString('en-IN')}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       }
     >
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(380px,440px)] gap-4">

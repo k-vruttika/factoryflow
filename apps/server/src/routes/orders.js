@@ -13,7 +13,7 @@ import { conflict, notFound } from '../errors.js';
 import { containsRegex, paginate } from '../lib/pagination.js';
 import { plantScope, requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { Batch, ProductionOrder, toOrderDto } from '../models/index.js';
+import { Batch, Product, ProductionOrder, toOrderDto } from '../models/index.js';
 import { diff, writeAudit } from '../services/audit.js';
 import { completeOrder, releaseOrder, reserveOrder } from '../services/inventory.js';
 import {
@@ -54,13 +54,17 @@ export function createOrdersRouter({ config }) {
 
   router.get('/', canView, validate({ query: orderListQuerySchema }), async (req, res) => {
     const { cursor, limit, sort, q, status, productId, lineId, plantId } = req.valid.query;
+    const and = [];
+    if (lineId) {
+      // The line's orders, and drafts not yet on a line whose product is made there.
+      const products = await Product.scoped(req.plantScope).distinct('_id', { lineIds: lineId });
+      and.push({ $or: [{ lineId }, { lineId: null, productId: { $in: products } }] });
+    }
+    if (q) and.push({ $or: [{ code: containsRegex(q) }, { productName: containsRegex(q) }] });
     const filter = {
       ...(status && { status }),
       ...(productId && { productId }),
-      ...(lineId && { lineId }),
-      ...(q && {
-        $or: [{ code: containsRegex(q) }, { productName: containsRegex(q) }],
-      }),
+      ...(and.length && { $and: and }),
     };
     res.json(
       await paginate(ProductionOrder.scoped(req.plantScope, { plantId }), {

@@ -69,7 +69,12 @@ export const resetPasswordSchema = z.object({
 export const tokenParamsSchema = z.object({ token: tokenSchema });
 
 export const updateMeSchema = z
-  .object({ name: nameSchema, themePreference: themePreferenceSchema })
+  .object({
+    name: nameSchema,
+    themePreference: themePreferenceSchema,
+    // The line the user last chose (remembered across pages and sessions); null = none / all lines.
+    preferredLineId: objectIdSchema.nullable(),
+  })
   .partial()
   .strict()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
@@ -89,6 +94,7 @@ export const userSchema = z.object({
   plantId: objectIdSchema,
   status: userStatusSchema,
   themePreference: themePreferenceSchema,
+  preferredLineId: objectIdSchema.nullable(),
   lastLoginAt: isoDateSchema.nullable(),
   createdAt: isoDateSchema,
   updatedAt: isoDateSchema,

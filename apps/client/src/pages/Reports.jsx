@@ -35,7 +35,8 @@ import {
   useListReportsQuery,
   useSendWeeklyReportsMutation,
 } from '../store/analyticsApi.js';
-import { useListLinesInfiniteQuery } from '../store/factoryApi.js';
+import { useCurrentLine, useLineNames } from '../features/lines/useCurrentLine.js';
+import { LinePicker } from '../features/twin/pickers.jsx';
 import { PageTitle } from '../layout/PageTitle.jsx';
 
 const size = (bytes) =>
@@ -43,9 +44,8 @@ const size = (bytes) =>
     ? `${(bytes / 1_048_576).toFixed(1)} MB`
     : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
-function NewReportDialog({ onClose, onCreated }) {
-  const lines = useListLinesInfiniteQuery({ limit: 50 });
-  const lineOptions = (lines.data?.pages.flatMap((p) => p.data) ?? []).map((l) => ({
+function NewReportDialog({ lines, defaultLineId, onClose, onCreated }) {
+  const lineOptions = lines.map((l) => ({
     value: l.id,
     label: l.name,
   }));
@@ -60,7 +60,7 @@ function NewReportDialog({ onClose, onCreated }) {
     defaultValues: {
       type: 'oee',
       format: 'pdf',
-      lineId: '',
+      lineId: defaultLineId ?? '',
       ...periodEnding(localDay(new Date()), 7),
     },
   });
@@ -118,7 +118,9 @@ function NewReportDialog({ onClose, onCreated }) {
 export default function Reports() {
   const user = useCurrentUser();
   const { toast } = useToast();
-  const reports = useListReportsQuery();
+  const current = useCurrentLine({ allowAll: true });
+  const lineName = useLineNames();
+  const reports = useListReportsQuery(current.lineId ? { lineId: current.lineId } : undefined);
   const [download, downloadState] = useDownloadReportMutation();
   const [sendWeekly, weeklyState] = useSendWeeklyReportsMutation();
   const [creating, setCreating] = useState(false);
@@ -161,6 +163,12 @@ export default function Reports() {
     <div className="space-y-4">
       <header className="flex flex-wrap items-center gap-3">
         <PageTitle pageId="reports">Reports</PageTitle>
+        <LinePicker
+          lines={current.lines}
+          value={current.lineId}
+          onChange={current.setLine}
+          allowAll
+        />
         <div className="ml-auto flex items-center gap-2">
           <InfoTip label="weekly reports">
             Every Monday at 08:00 the OEE report of the week before goes to each plant manager by
@@ -192,6 +200,12 @@ export default function Reports() {
           }
           columns={[
             { key: 'title', header: 'Report', sortable: true },
+            {
+              key: 'line',
+              header: 'Line',
+              nowrap: true,
+              render: (r) => r.lineName ?? (lineName(r.lineId) || 'All lines'),
+            },
             {
               key: 'format',
               header: 'Format',
@@ -246,6 +260,8 @@ export default function Reports() {
       </Panel>
       {creating && (
         <NewReportDialog
+          lines={current.lines}
+          defaultLineId={current.lineId}
           onClose={() => setCreating(false)}
           onCreated={(report) => {
             setCreating(false);

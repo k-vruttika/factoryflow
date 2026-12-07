@@ -102,9 +102,16 @@ export async function reportBreakdown(req, machineId, reason) {
  * listener, and by the start-up sweep). Idempotent: the unique (kind, openKey) index lets only
  * one open breakdown exist per machine, so a repeated event returns the existing one.
  */
+/** "Line B · " for alerts and titles (machine codes repeat across lines); '' if unknown. */
+async function linePrefix(lineId) {
+  const line = lineId ? await Line.findById(lineId, { name: 1 }).lean() : null;
+  return line ? `${line.name} · ` : '';
+}
+
 export async function openBreakdownWorkOrder(machine) {
   let wo;
   let created = false;
+  const where = await linePrefix(machine.lineId);
   try {
     wo = await insertWorkOrder({
       plantId: machine.plantId,
@@ -113,7 +120,7 @@ export async function openBreakdownWorkOrder(machine) {
       machineCode: machine.code,
       machineName: machine.name,
       lineId: machine.lineId,
-      title: `${machine.code} ${machine.name} is down`,
+      title: `${where}${machine.code} ${machine.name} is down`,
       description: machine.state?.reason ?? '',
       priority: 'critical',
       status: WORK_ORDER_STATUSES.OPEN,
@@ -137,7 +144,7 @@ export async function openBreakdownWorkOrder(machine) {
     notifySoon({
       type: 'breakdown',
       plantId: machine.plantId,
-      title: `Breakdown: ${machine.code} ${machine.name}`,
+      title: `Breakdown: ${where}${machine.code} ${machine.name}`,
       body: `${wo.code} opened. ${machine.state?.reason ?? ''}`.trim(),
       link: `/maintenance?wo=${wo._id}`,
     });
@@ -185,11 +192,11 @@ export async function createWorkOrder(req, body) {
     createdBy: req.user.id,
   });
   announce(wo);
-  if (assignee) tellAssignee(wo, assignee);
+  if (assignee) await tellAssignee(wo, assignee);
   return wo;
 }
 
-function tellAssignee(wo, assignee) {
+async function tellAssignee(wo, assignee) {
   publish([roomOf.user(String(assignee._id))], SOCKET_EVENTS.WORKORDER_ASSIGNED, {
     workOrder: toWorkOrderDto(wo),
   });
@@ -198,7 +205,7 @@ function tellAssignee(wo, assignee) {
     plantId: wo.plantId,
     assigneeId: assignee._id,
     title: `${wo.code} assigned to you`,
-    body: `${wo.machineCode} ${wo.machineName}: ${wo.title}`,
+    body: `${await linePrefix(wo.lineId)}${wo.machineCode} ${wo.machineName}: ${wo.title}`,
     link: `/maintenance?wo=${wo._id}`,
   });
 }
@@ -293,12 +300,12 @@ export async function moveWorkOrder(req, id, { version, status, assigneeId, reso
   const fresh = await WorkOrder.findById(wo._id).populate('assigneeId', 'name').lean();
   announce(fresh);
   if (machineAfter) announceMachine(machineAfter);
-  if (newAssignee) tellAssignee(fresh, newAssignee);
+  if (newAssignee) await tellAssignee(fresh, newAssignee);
   if (fresh.status === 'done' && fresh.kind === 'breakdown') {
     notifySoon({
       type: 'workorder.done',
       plantId: fresh.plantId,
-      title: `${fresh.machineCode} ${fresh.machineName} is running again`,
+      title: `${await linePrefix(fresh.lineId)}${fresh.machineCode} ${fresh.machineName} is running again`,
       body: `${fresh.code} done after ${fresh.downtimeMin} min. ${fresh.resolution}`,
       link: `/maintenance?wo=${fresh._id}`,
     });

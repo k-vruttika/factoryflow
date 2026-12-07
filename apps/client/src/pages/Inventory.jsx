@@ -29,16 +29,24 @@ import {
 } from '../store/planningApi.js';
 import { ItemModal, LowBadge, StockBar, StockModal } from '../features/planning/inventory.jsx';
 import { inputClass } from '../features/line-designer/parts.jsx';
+import { useCurrentLine } from '../features/lines/useCurrentLine.js';
+import { LinePicker } from '../features/twin/pickers.jsx';
 import { PageTitle } from '../layout/PageTitle.jsx';
 
 const num = (n) => n.toLocaleString('en-IN');
 
 function StockTab() {
   const canManage = useCan(PERMISSIONS.MANAGE_ORDERS);
+  const current = useCurrentLine({ allowAll: true });
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
   const [lowOnly, setLowOnly] = useState(false);
-  const items = useListItemsQuery({ q, category, low: lowOnly ? 'true' : undefined });
+  const items = useListItemsQuery({
+    q,
+    category,
+    lineId: current.lineId ?? undefined,
+    low: lowOnly ? 'true' : undefined,
+  });
   const [editing, setEditing] = useState(null);
   const [moving, setMoving] = useState(null); // { item, kind }
 
@@ -142,6 +150,12 @@ function StockTab() {
           placeholder="Search name or SKU"
           aria-label="Search items"
           className={cn(inputClass, 'w-60')}
+        />
+        <LinePicker
+          lines={current.lines}
+          value={current.lineId}
+          onChange={current.setLine}
+          allowAll
         />
         <label className="flex items-center gap-2 text-sm">
           <span className="text-muted">Category</span>
@@ -372,7 +386,17 @@ export default function Inventory() {
       <PageTitle pageId="inventory">Inventory</PageTitle>
       <Tabs
         value={tab}
-        onValueChange={(v) => setParams(v === 'stock' ? {} : { tab: v }, { replace: true })}
+        onValueChange={(v) =>
+          setParams(
+            (prev) => {
+              const next = new URLSearchParams(prev);
+              if (v === 'stock') next.delete('tab');
+              else next.set('tab', v);
+              return next;
+            },
+            { replace: true },
+          )
+        }
       >
         <TabsList aria-label="Inventory">
           <TabsTrigger value="stock">Stock</TabsTrigger>

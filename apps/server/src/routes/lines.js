@@ -16,6 +16,7 @@ import { validate } from '../middleware/validate.js';
 import { Line, Machine, Scenario, User, toLineSummaryDto } from '../models/index.js';
 import { writeAudit } from '../services/audit.js';
 import { commitLine, designOf, flowTail, loadLineDto, nextFreeSpot } from '../services/lines.js';
+import { lineOverview } from '../services/line-overview.js';
 import { applyImport, buildImportReport } from '../services/machine-import.js';
 
 export const LINES_MOUNT = '/lines';
@@ -50,6 +51,10 @@ export function createLinesRouter({ config }) {
       ),
       nextCursor: page.nextCursor,
     });
+  });
+
+  router.get('/overview', canView, async (req, res) => {
+    res.json({ data: await lineOverview(req.plantScope) });
   });
 
   router.get('/:id', canView, validate({ params: idParamsSchema }), async (req, res) => {

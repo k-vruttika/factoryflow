@@ -6,6 +6,7 @@ import { LineRunPicker, LinePicker } from '../features/twin/pickers.jsx';
 import { LiveBadge, MachineInspector, PlaybackBar } from '../features/twin/parts.jsx';
 import { TwinView } from '../features/twin/TwinView.jsx';
 import { useTwin } from '../features/twin/useTwin.js';
+import { useCurrentLine } from '../features/lines/useCurrentLine.js';
 import { PageTitle } from '../layout/PageTitle.jsx';
 
 /** /factory-3d?line=&run=: the full-screen twin with floating controls and an inspector. */
@@ -20,10 +21,10 @@ function Page({ title, children }) {
 }
 
 export default function Factory3D() {
-  const [params, setParams] = useSearchParams();
-  const twin = useTwin({ lineId: params.get('line'), runId: params.get('run') });
-  const set = (next) =>
-    setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v)), { replace: true });
+  const [params] = useSearchParams();
+  const current = useCurrentLine();
+  const twin = useTwin({ lineId: current.lineId, runId: params.get('run') });
+  const set = ({ line, run }) => current.setLine(line, { run });
 
   if (twin.linesLoading) {
     return (

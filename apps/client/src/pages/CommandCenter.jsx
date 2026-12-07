@@ -20,6 +20,8 @@ import { TwinView } from '../features/twin/TwinView.jsx';
 import { useTwin } from '../features/twin/useTwin.js';
 import { PageTitle } from '../layout/PageTitle.jsx';
 import { GettingStarted } from '../features/onboarding/GettingStarted.jsx';
+import { LinesOverview } from '../features/lines/LinesOverview.jsx';
+import { useCurrentLine } from '../features/lines/useCurrentLine.js';
 
 /**
  * Where disruptions hurt most in this run: the machine and cause whose shifts held the
@@ -97,8 +99,10 @@ function Page({ title, children }) {
 }
 
 export default function CommandCenter() {
-  const [params, setParams] = useSearchParams();
-  const twin = useTwin({ lineId: params.get('line'), runId: params.get('run') });
+  const [params] = useSearchParams();
+  const current = useCurrentLine();
+  const twin = useTwin({ lineId: current.lineId, runId: params.get('run') });
+  const chooseLine = (line) => current.setLine(line, {}); // another line: drop the run
   const { run, analysis, replay } = twin;
 
   const oee = useMemo(() => (run?.status === 'succeeded' ? simulatedOee(run) : null), [run]);
@@ -161,11 +165,7 @@ export default function CommandCenter() {
         <PageTitle pageId="command-center" className="text-lg">
           Command Center
         </PageTitle>
-        <LinePicker
-          lines={twin.lines}
-          value={twin.lineId}
-          onChange={(line) => setParams({ line }, { replace: true })}
-        />
+        <LinePicker lines={twin.lines} value={twin.lineId} onChange={chooseLine} />
         <dl className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
           <div className="flex gap-1.5">
             <dt className="text-muted">Run</dt>
@@ -190,6 +190,8 @@ export default function CommandCenter() {
       </header>
 
       <GettingStarted lineCount={twin.lines.length} />
+
+      <LinesOverview selectedId={twin.lineId} onSelect={chooseLine} />
 
       {/* 2. How is it performing? */}
       <div className="grid grid-cols-4 gap-4">

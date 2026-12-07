@@ -6,7 +6,7 @@ import { Badge, Button, EmptyState, ErrorState, Panel, Skeleton, useToast } from
 import { useCan } from '../auth/hooks.js';
 import { cn } from '../lib/cn.js';
 import { errorMessage } from '../store/api.js';
-import { useListLinesInfiniteQuery } from '../store/factoryApi.js';
+import { useCurrentLine } from '../features/lines/useCurrentLine.js';
 import {
   useGetQcBatchesQuery,
   useListInspectionsQuery,
@@ -287,9 +287,9 @@ export default function QcStation() {
   const { t, toggle } = useQcLanguage();
   const canRelease = useCan(PERMISSIONS.MANAGE_ORDERS);
   const [params, setParams] = useSearchParams();
-  const lines = useListLinesInfiniteQuery({ limit: 50 });
-  const lineList = lines.data?.pages.flatMap((p) => p.data) ?? [];
-  const lineId = params.get('line') || lineList[0]?.id || '';
+  const lines = useCurrentLine();
+  const lineList = lines.lines;
+  const lineId = lines.lineId ?? '';
   const batches = useGetQcBatchesQuery({ lineId }, { skip: !lineId });
   const list = useMemo(() => batches.data ?? [], [batches.data]);
   const batchId =
@@ -407,11 +407,7 @@ export default function QcStation() {
         </div>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <LinePicker
-          lines={lineList}
-          value={lineId}
-          onChange={(line) => setParams({ line }, { replace: true })}
-        />
+        <LinePicker lines={lineList} value={lineId} onChange={(line) => lines.setLine(line, {})} />
         <label className="flex items-center gap-2 text-sm">
           <span className="text-muted">{t('batch')}</span>
           <select

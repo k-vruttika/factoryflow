@@ -10,7 +10,14 @@ import {
   rejectRate,
 } from '@factoryflow/shared';
 import { AppError, conflict, notFound } from '../errors.js';
-import { Batch, Product, QcInspection, toBatchDto, toInspectionDto } from '../models/index.js';
+import {
+  Batch,
+  Line,
+  Product,
+  QcInspection,
+  toBatchDto,
+  toInspectionDto,
+} from '../models/index.js';
 import { publishToPlant } from '../realtime/bus.js';
 import { notifySoon } from './notify.js';
 
@@ -60,10 +67,11 @@ async function afterInspection(batch, inspection) {
   if (held) {
     publishToPlant(batch.plantId, SOCKET_EVENTS.QC_REJECT_RATE, { ...payload, hold: true });
     // The QC inspectors and plant managers of the plant, in-app and by email (module 17).
+    const line = await Line.findById(batch.lineId, { name: 1 }).lean();
     notifySoon({
       type: 'qc.hold',
       plantId: batch.plantId,
-      title: `QC hold on ${batch.code}`,
+      title: `QC hold on ${batch.code}${line ? ` (${line.name})` : ''}`,
       body: `Reject rate ${(rate * 100).toFixed(1)}% is above the ${(QC_REJECT_LIMIT * 100).toFixed(0)}% limit.`,
       link: `/trace/${batch._id}`,
     });

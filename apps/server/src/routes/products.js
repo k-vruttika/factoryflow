@@ -16,6 +16,7 @@ import { containsRegex, paginate } from '../lib/pagination.js';
 import { plantScope, requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import {
+  Line,
   PRODUCT_MODELS,
   Product,
   ProductionOrder,
@@ -58,10 +59,22 @@ export function createProductsRouter({ config }) {
       { session },
     );
 
+  /** Every line id must be a line of the product's plant. */
+  async function checkLines(req, lineIds, plantId) {
+    if (!lineIds?.length) return;
+    const found = await Line.countDocuments({ _id: { $in: lineIds }, plantId });
+    if (found !== new Set(lineIds.map(String)).size) {
+      throw badRequest('Unknown line', [
+        { path: ['lineIds'], message: 'Choose lines of this plant' },
+      ]);
+    }
+  }
+
   router.get('/', canView, validate({ query: productListQuerySchema }), async (req, res) => {
-    const { cursor, limit, sort, q, type, container, plantId } = req.valid.query;
+    const { cursor, limit, sort, q, type, container, lineId, plantId } = req.valid.query;
     const filter = {
       ...(type && { type }),
+      ...(lineId && { lineIds: lineId }),
       ...(container && { container }),
       ...(q && { $or: [{ name: containsRegex(q) }, { sku: containsRegex(q) }] }),
     };
@@ -82,6 +95,7 @@ export function createProductsRouter({ config }) {
 
   router.post('/', canEdit, validate({ body: createProductSchema }), async (req, res) => {
     const { plantId, ...fields } = req.valid.body;
+    await checkLines(req, fields.lineIds, req.plantScope.assign(plantId));
     let product;
     await mongoose.connection.transaction(async (session) => {
       [product] = await PRODUCT_MODELS[fields.type].create(
@@ -113,6 +127,8 @@ export function createProductsRouter({ config }) {
           { path: ['type'], message: `This product is ${product.type}` },
         ]);
       }
+      await checkLines(req, next.lineIds, product.plantId);
+      if (next.lineIds === undefined) delete next.lineIds;
       const before = productFields(product);
       product.set({ ...next, fill: { method: product.fill.method, ...next.fill } });
       const change = diff(before, productFields(product));

@@ -29,25 +29,23 @@ if (config.NODE_ENV === 'production' && process.env.SEED_ALLOW_PRODUCTION !== 't
 try {
   await mongoose.connect(config.MONGODB_URI, { serverSelectionTimeoutMS: 10_000 });
   await mongoose.connection.syncIndexes();
-  const { plant, users, password, line, products, scenario, inventory, orders, productionLogs } =
-    await seedDatabase(config, {
-      password: process.env.SEED_PASSWORD || undefined,
-    });
+  const r = await seedDatabase(config, { password: process.env.SEED_PASSWORD || undefined });
+  const { plant, users, password } = r;
 
   const width = Math.max(...users.map((u) => u.roleLabel.length));
   console.log(`\nSeeded plant: ${plant.name} (${plant.code}, id ${plant.id})\n`);
   console.log('Users (all active):');
   for (const u of users) console.log(`  ${u.roleLabel.padEnd(width)}  ${u.email}`);
-  console.log(`\nLine: ${line.name} (${line.machines} machines, id ${line.id})`);
+  console.log('\nLines:');
+  for (const l of r.lines) console.log(`  ${l.name}  ${l.machines} machines  (${l.status})`);
   console.log('Products:');
-  for (const p of products) console.log(`  ${p.type.padEnd(6)}  ${p.sku.padEnd(8)}  ${p.name}`);
-  console.log(`Scenario: ${scenario.name} (id ${scenario.id})`);
+  for (const p of r.products) console.log(`  ${p.type.padEnd(6)}  ${p.sku.padEnd(8)}  ${p.name}`);
+  console.log(`Scenarios: ${r.scenarios.map((s) => s.name).join(', ')}`);
   console.log(
-    `Inventory: ${inventory.items} packaging items (${inventory.created} new); orders added: ${orders}`,
+    `Added now: ${r.runs} baseline runs, ${r.orders} orders, ${r.inspections} QC inspections, ` +
+      `${r.workOrders} breakdown work orders, ${r.productionLogs} shift logs, ${r.reports} reports`,
   );
-  console.log(
-    `Production history: ${productionLogs ? `${productionLogs} shift logs added` : 'already there'}`,
-  );
+  console.log(`Inventory: ${r.inventory.items} packaging items (${r.inventory.created} new)`);
   console.log(`\nDev password for every seeded user: ${password}\n`);
 } catch (err) {
   console.error(`Seeding failed: ${err.message}`);

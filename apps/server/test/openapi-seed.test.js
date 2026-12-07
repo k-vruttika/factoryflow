@@ -41,6 +41,7 @@ import { OPTIMISER_MOUNT, createOptimiserRouter } from '../src/routes/optimiser.
 import { healthRouter } from '../src/routes/health.js';
 import { createRateLimiters } from '../src/middleware/rate-limit.js';
 import {
+  Batch,
   InventoryItem,
   Line,
   Machine,
@@ -48,9 +49,13 @@ import {
   Product,
   ProductionLog,
   ProductionOrder,
+  QcInspection,
+  Report,
   Scenario,
+  SimulationRun,
   StockMovement,
   User,
+  WorkOrder,
 } from '../src/models/index.js';
 import { DEFAULT_SEED_PASSWORD, SEED_PLANT, seedDatabase } from '../src/seed.js';
 import {
@@ -141,92 +146,174 @@ describe('seed', () => {
     await login(app, admin, DEFAULT_SEED_PASSWORD);
   });
 
-  test('creates Line A with five machines in order and one product of each type', async () => {
-    const { line, products } = await seedDatabase(config);
-    expect(line.name).toBe('Line A');
-    expect(await Line.countDocuments()).toBe(1);
-    const machines = await Machine.find({ lineId: line.id }).sort({ code: 1 }).lean();
-    expect(machines.map((m) => m.name)).toEqual([
-      'Rinser',
-      'Filler',
-      'Labeller',
-      'QC Inspection',
-      'Packer',
+  test('creates three lines, connected in flow order, with two products each', async () => {
+    const { lines, products } = await seedDatabase(config);
+    expect(lines.map((l) => [l.name, l.machines])).toEqual([
+      ['Line A', 6],
+      ['Line B', 7],
+      ['Line C', 7],
     ]);
-    const stored = await Line.findById(line.id).lean();
-    expect(stored.layout.nodes).toHaveLength(6); // five machines and a buffer
-    expect(stored.layout.edges).toHaveLength(5);
-    expect(
-      designIssues({ ...stored, machines: machines.map((m) => ({ ...m, id: String(m._id) })) }),
-    ).toEqual([]);
-    expect(products.map((p) => p.type).sort()).toEqual(['liquid', 'powder', 'solid']);
-    expect(await Product.countDocuments()).toBe(3);
+    expect(await Line.countDocuments()).toBe(3);
+    const flows = {
+      'Line A': ['Rinser', 'Filler', 'Capper', 'Labeller', 'QC Inspection', 'Packer'],
+      'Line B': [
+        'Feeder',
+        'Former',
+        'Oven / Dryer',
+        'Cooling',
+        'QC Inspection',
+        'Wrapper',
+        'Cartoner',
+      ],
+      'Line C': [
+        'Sifter',
+        'Blender',
+        'Auger Filler',
+        'Sealer',
+        'Checkweigher',
+        'QC Inspection',
+        'Case Packer',
+      ],
+    };
+    for (const l of lines) {
+      const stored = await Line.findById(l.id).lean();
+      const machines = await Machine.find({ lineId: l.id }).lean();
+      const dto = { ...stored, machines: machines.map((m) => ({ ...m, id: String(m._id) })) };
+      expect(designIssues(dto)).toEqual([]);
+      // Walk the edges from the source: the flow order of the line.
+      const byId = new Map(machines.map((m) => [String(m._id), m.name]));
+      const next = new Map(stored.layout.edges.map((e) => [e.from, e.to]));
+      const targets = new Set(stored.layout.edges.map((e) => e.to));
+      let node = stored.layout.nodes.find((n) => !targets.has(n.id)).id;
+      const order = [];
+      while (node) {
+        if (byId.has(node)) order.push(byId.get(node));
+        node = next.get(node);
+      }
+      expect(order).toEqual(flows[l.name]);
+    }
+    expect(products.map((p) => p.sku).sort()).toEqual(
+      ['BB-12', 'DP-1000', 'MJ-500', 'MW-1000', 'VT-30', 'WF-1000'].sort(),
+    );
+    const lineA = lines[0].id;
+    const onA = await Product.find({ lineIds: lineA }, { sku: 1 }).lean();
+    expect(onA.map((p) => p.sku).sort()).toEqual(['MJ-500', 'MW-1000']);
 
-    // An edited Line A is left alone by a re-seed
-    await Line.updateOne({ _id: line.id }, { $set: { description: 'edited' } });
-    await seedDatabase(config);
-    expect((await Line.findById(line.id).lean()).description).toBe('edited');
-    expect(await Product.countDocuments()).toBe(3);
+    // An edited line is left alone by a re-seed, and nothing is duplicated
+    await Line.updateOne({ _id: lineA }, { $set: { description: 'edited' } });
+    const again = await seedDatabase(config);
+    expect(again.lines.map((l) => l.status)).toEqual(['kept', 'kept', 'kept']);
+    expect((await Line.findById(lineA).lean()).description).toBe('edited');
+    expect(await Product.countDocuments()).toBe(6);
+    expect(await Machine.countDocuments()).toBe(20);
   });
 
-  test('adds packaging with opening stock and a few draft orders, once', async () => {
-    await seedDatabase(config);
+  test('upgrades an older Line A in place, keeping its machine ids', async () => {
+    const { lines } = await seedDatabase(config);
+    const lineA = lines[0].id;
+    // An older Line A had no Capper.
+    await Machine.deleteOne({ lineId: lineA, code: 'M06' });
+    const kept = await Machine.find({ lineId: lineA }).lean();
+    const again = await seedDatabase(config);
+    expect(again.lines[0]).toMatchObject({ name: 'Line A', status: 'upgraded', machines: 6 });
+    const after = await Machine.find({ lineId: lineA }).lean();
+    expect(after).toHaveLength(6);
+    for (const m of kept) expect(after.some((x) => String(x._id) === String(m._id))).toBe(true);
+    const stored = await Line.findById(lineA).lean();
+    expect(stored.layout.edges).toHaveLength(10); // six machines, five buffers
+  });
+
+  test('adds packaging, orders, QC, work orders, reports and a run per line, once', async () => {
+    const first = await seedDatabase(config);
     const again = await seedDatabase(config);
     const plant = await Plant.findOne({ code: SEED_PLANT.code }).lean();
-    expect(again.inventory).toEqual({ items: 7, created: 0 });
-    expect(await InventoryItem.countDocuments({ plantId: plant._id })).toBe(7);
-    expect(await StockMovement.countDocuments({ plantId: plant._id, type: 'receipt' })).toBe(7);
+    expect(again.inventory).toEqual({ items: 14, created: 0 });
+    expect(await InventoryItem.countDocuments({ plantId: plant._id })).toBe(14);
+    expect(await StockMovement.countDocuments({ plantId: plant._id, type: 'receipt' })).toBe(14);
     const bottle = await InventoryItem.findOne({ plantId: plant._id, sku: 'PET-500' }).lean();
-    expect(bottle.usage).toHaveLength(1);
     expect(bottle.stock).toBe(60000);
-    const orders = await ProductionOrder.find({ plantId: plant._id }).sort({ code: 1 }).lean();
-    expect(orders).toHaveLength(5);
-    expect(orders.every((o) => o.status === 'draft')).toBe(true);
-    expect(again.orders).toBe(0);
+    expect(again).toMatchObject({
+      runs: 0,
+      orders: 0,
+      inspections: 0,
+      workOrders: 0,
+      productionLogs: 0,
+      reports: 0,
+    });
+    const lineIds = first.lines.map((l) => l.id);
+    for (const lineId of lineIds) {
+      expect(await ProductionOrder.countDocuments({ lineId })).toBeGreaterThan(0);
+      expect(await SimulationRun.countDocuments({ lineId, status: 'succeeded' })).toBe(1);
+      expect(await WorkOrder.countDocuments({ lineId, kind: 'breakdown' })).toBe(1);
+      expect(await Report.countDocuments({ lineId })).toBe(1);
+      expect(await Batch.countDocuments({ lineId })).toBeGreaterThan(0);
+    }
+    expect(await QcInspection.countDocuments()).toBeGreaterThan(60);
   });
 
-  test('creates the Line A baseline scenario once, from the line', async () => {
-    const { scenario, line } = await seedDatabase(config);
+  test('each line has its typical bottleneck cause', async () => {
+    const { lines } = await seedDatabase(config);
+    const causeOf = async (lineId) => {
+      const run = await SimulationRun.findOne({ lineId, status: 'succeeded' }).lean();
+      const primary = run.bottleneck.machines.find((m) => m.id === run.bottleneck.primaryId);
+      const causes = Object.entries(primary.causes).filter(([c]) => c !== 'process');
+      return [primary.name, causes.sort((a, b) => b[1] - a[1])[0][0]];
+    };
+    expect(await causeOf(lines[0].id)).toEqual(['Labeller', 'rework']);
+    expect(await causeOf(lines[1].id)).toEqual(['Oven / Dryer', 'breakdown']);
+    expect(await causeOf(lines[2].id)).toEqual(['Auger Filler', 'changeover']);
+  });
+
+  test('creates one baseline scenario per line, once', async () => {
+    const { scenarios, lines } = await seedDatabase(config);
     const again = await seedDatabase(config);
-    expect(again.scenario.id).toBe(scenario.id);
-    expect(await Scenario.countDocuments()).toBe(1);
-    const stored = await Scenario.findById(scenario.id).lean();
-    expect(stored.name).toBe('Line A baseline');
-    expect(String(stored.lineId)).toBe(line.id);
-    expect(stored.config.stations.map((s) => [s.code, s.bufferCapacity])).toEqual([
-      ['M01', 2],
-      ['M02', 2],
-      ['M03', 60],
-      ['M04', 2],
-      ['M05', 2],
+    expect(again.scenarios.map((s) => s.id)).toEqual(scenarios.map((s) => s.id));
+    expect(scenarios.map((s) => s.name)).toEqual([
+      'Line A baseline',
+      'Line B baseline',
+      'Line C baseline',
     ]);
-    expect(stored.config.rework).toHaveLength(1);
-    expect(stored.config.batches[0]).toMatchObject({
+    expect(await Scenario.countDocuments()).toBe(3);
+    const a = await Scenario.findById(scenarios[0].id).lean();
+    expect(String(a.lineId)).toBe(lines[0].id);
+    expect(a.config.stations.map((s) => s.code)).toEqual([
+      'M01',
+      'M02',
+      'M06',
+      'M03',
+      'M04',
+      'M05',
+    ]);
+    expect(a.config.rework).toHaveLength(1);
+    expect(a.config.batches[0]).toMatchObject({
       name: 'Mango Juice 500 ml',
       productType: 'liquid',
     });
+    const c = await Scenario.findById(scenarios[2].id).lean();
+    expect(c.config.batches.length).toBeGreaterThan(1); // Line C alternates products
   });
 
-  test('adds a month of shift production logs once, with realistic OEE', async () => {
-    await seedDatabase(config);
+  test('adds a month of shift production logs per line once, with realistic OEE', async () => {
+    const { lines } = await seedDatabase(config);
     const again = await seedDatabase(config);
     expect(again.productionLogs).toBe(0);
-    const logs = await ProductionLog.find({}).lean();
-    // 30 days × 3 shifts (the newest night shift may not have ended when tests run near 06:00).
-    expect(logs.length).toBeGreaterThanOrEqual(89);
-    expect(logs.length).toBeLessThanOrEqual(90);
-    expect(new Set(logs.map((l) => `${l.day} ${l.shift}`)).size).toBe(logs.length);
-    for (const l of logs) {
-      expect(l.oee).toBeGreaterThan(0.5);
-      expect(l.oee).toBeLessThan(1);
-      expect(l.goodCount).toBeLessThanOrEqual(l.totalCount);
-      expect(l.rejects.reduce((a, r) => a + r.count, 0)).toBe(l.totalCount - l.goodCount);
+    for (const line of lines) {
+      const logs = await ProductionLog.find({ lineId: line.id }).lean();
+      // 30 days × 3 shifts (the newest night shift may not have ended when tests run near 06:00).
+      expect(logs.length).toBeGreaterThanOrEqual(89);
+      expect(logs.length).toBeLessThanOrEqual(90);
+      expect(new Set(logs.map((l) => `${l.day} ${l.shift}`)).size).toBe(logs.length);
+      for (const l of logs) {
+        expect(l.oee).toBeGreaterThan(0.4);
+        expect(l.oee).toBeLessThan(1);
+        expect(l.goodCount).toBeLessThanOrEqual(l.totalCount);
+        expect(l.rejects.reduce((a, r) => a + r.count, 0)).toBe(l.totalCount - l.goodCount);
+      }
     }
-    const reasons = new Set(logs.flatMap((l) => l.downtime.map((d) => d.reason)));
-    expect([...reasons].sort()).toEqual(
-      expect.arrayContaining(['breakdown', 'changeover', 'minorStop']),
+    const reasons = new Set(
+      (await ProductionLog.find({}).lean()).flatMap((l) => l.downtime.map((d) => d.reason)),
     );
-    expect(logs.some((l) => l.notes === 'Filler down 95 min, nozzle replaced')).toBe(true);
+    expect([...reasons]).toEqual(expect.arrayContaining(['breakdown', 'changeover', 'minorStop']));
   });
 
   test('refuses a password that breaks the policy', async () => {

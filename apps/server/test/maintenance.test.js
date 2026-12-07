@@ -122,7 +122,7 @@ describe('breakdowns', () => {
     await waitFor(() => mailer.sent.filter((m) => m.kind === 'alert').length >= 3, {
       label: 'alert emails',
     });
-    expect(mailer.last('alert').subject).toBe('[FactoryFlow] Breakdown: M01 Filler');
+    expect(mailer.last('alert').subject).toBe('[FactoryFlow] Breakdown: Maint line · M01 Filler');
     expect(
       messages.some(
         (m) =>

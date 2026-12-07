@@ -133,9 +133,13 @@ export function createReportsRouter({ config }) {
   router.use(requireAuth(config), plantScope, requireRole(P.VIEW_DASHBOARDS));
 
   router.get('/', validate({ query: reportListQuerySchema }), async (req, res) => {
-    const { cursor, limit, sort, q, type, plantId } = req.valid.query;
+    const { cursor, limit, sort, q, type, lineId, plantId } = req.valid.query;
     const page = await paginate(Report.scoped(req.plantScope, { plantId }), {
-      filter: { ...(type && { type }), ...(q && { title: containsRegex(q) }) },
+      filter: {
+        ...(type && { type }),
+        ...(lineId && { lineId }),
+        ...(q && { title: containsRegex(q) }),
+      },
       sort,
       limit,
       cursor,

@@ -110,7 +110,17 @@ export async function notify(event) {
   return created.map((c) => c.n);
 }
 
+const pending = new Set();
+
 /** Fire and forget: alerts must never break the action that raised them. */
 export function notifySoon(event) {
-  notify(event).catch((err) => log?.warn({ err, type: event.type }, 'Notification failed'));
+  const p = notify(event)
+    .catch((err) => log?.warn({ err, type: event.type }, 'Notification failed'))
+    .finally(() => pending.delete(p));
+  pending.add(p);
+}
+
+/** Wait for the notifications still being written (the seed, before it disconnects). */
+export async function settleNotifications() {
+  while (pending.size) await Promise.all([...pending]);
 }

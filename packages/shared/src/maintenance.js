@@ -141,6 +141,7 @@ export const workOrderListQuerySchema = listQuerySchema.extend({
   kind: z.enum(WORK_ORDER_KINDS).optional(),
   assigneeId: objectIdSchema.optional(),
   machineId: objectIdSchema.optional(),
+  lineId: objectIdSchema.optional(),
   /** board: open, assigned and in progress, plus done in the last 7 days. */
   board: z
     .enum(['true', 'false'])

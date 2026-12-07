@@ -53,6 +53,8 @@ const common = {
     .max(100_000_000, 'At most ₹10,00,000'),
   description: z.string().trim().max(500).default(''),
   shelfLifeDays: num().int().min(1).max(3650).nullable().default(null),
+  /** The lines that make this product. Omitted on update = unchanged. */
+  lineIds: z.array(objectIdSchema).max(20).optional(),
 };
 
 const between = (min, target, max) => (v) =>
@@ -142,6 +144,8 @@ export const productListQuerySchema = listQuerySchema.extend({
   sort: sortSchema(PRODUCT_SORT_FIELDS).default('name'),
   type: z.enum(PRODUCT_TYPE_VALUES).optional(),
   container: z.enum(Object.keys(CONTAINER_LABELS)).optional(),
+  /** Only products made on this line. */
+  lineId: objectIdSchema.optional(),
   plantId: objectIdSchema.optional(),
 });
 
@@ -156,6 +160,7 @@ export const productSchema = z.object({
   pricePaise: z.number().int(),
   description: z.string(),
   shelfLifeDays: z.number().int().nullable(),
+  lineIds: z.array(objectIdSchema),
   fill: z.record(z.string(), z.union([z.string(), z.number()])),
   qcLimits: z.record(z.string(), z.union([z.number(), z.boolean()])),
   image: z

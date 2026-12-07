@@ -34,12 +34,15 @@ const productSchema = new Schema(
     description: { type: String, default: '', maxlength: 500 },
     shelfLifeDays: { type: Number, default: null, min: 1 },
     image: { type: imageSchema, default: null },
+    /** The lines that make this product (Products, Inventory and Orders filter by line). */
+    lineIds: { type: [{ type: Schema.Types.ObjectId, ref: 'Line' }], default: [] },
   },
   { timestamps: true, discriminatorKey: 'type' },
 );
 
 productSchema.index({ plantId: 1, sku: 1 }, { unique: true });
 productSchema.index({ plantId: 1, type: 1, name: 1 });
+productSchema.index({ plantId: 1, lineIds: 1 });
 productSchema.plugin(plantScoped);
 
 export const Product = mongoose.models.Product ?? mongoose.model('Product', productSchema);
@@ -129,6 +132,7 @@ export function productFields(p) {
     pricePaise: p.pricePaise,
     description: p.description ?? '',
     shelfLifeDays: p.shelfLifeDays ?? null,
+    lineIds: (p.lineIds ?? []).map(String),
     fill,
     qcLimits: plain(p.qcLimits),
   };

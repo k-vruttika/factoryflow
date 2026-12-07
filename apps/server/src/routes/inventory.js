@@ -78,10 +78,15 @@ export function createInventoryRouter({ config }) {
     );
 
   router.get('/', canView, validate({ query: itemListQuerySchema }), async (req, res) => {
-    const { cursor, limit, sort, q, category, low, productId, plantId } = req.valid.query;
+    const { cursor, limit, sort, q, category, low, productId, lineId, plantId } = req.valid.query;
+    // A line: the items any of its products use.
+    const lineProducts = lineId
+      ? await Product.scoped(req.plantScope).distinct('_id', { lineIds: lineId })
+      : null;
     const filter = {
       ...(category && { category }),
       ...(productId && { 'usage.productId': productId }),
+      ...(lineProducts && { 'usage.productId': { $in: lineProducts } }),
       ...(low && LOW),
       ...(q && { $or: [{ name: containsRegex(q) }, { sku: containsRegex(q) }] }),
     };
