@@ -37,6 +37,7 @@ import {
   createProductionLogsRouter,
   createReportsRouter,
 } from '../src/routes/analytics.js';
+import { OPTIMISER_MOUNT, createOptimiserRouter } from '../src/routes/optimiser.js';
 import { healthRouter } from '../src/routes/health.js';
 import { createRateLimiters } from '../src/middleware/rate-limit.js';
 import {
@@ -101,6 +102,7 @@ describe('OpenAPI', () => {
       ...routesOf(createAnalyticsRouter(deps), ANALYTICS_MOUNT),
       ...routesOf(createReportsRouter(deps), REPORTS_MOUNT),
       ...routesOf(createAuditRouter(deps), AUDIT_MOUNT),
+      ...routesOf(createOptimiserRouter(deps), OPTIMISER_MOUNT),
     ];
     const res = await request(app).get('/api/v1/openapi.json');
     expect(res.status).toBe(200);

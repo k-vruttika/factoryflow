@@ -13,6 +13,7 @@ import {
   Box,
   Package,
   FileText,
+  TrendingUp,
 } from 'lucide-react';
 import { PERMISSIONS as P } from '@factoryflow/shared';
 import { canAccess } from '../auth/access.js';
@@ -99,6 +100,17 @@ export const pages = [
     icon: Bot,
     concept: 'Chat beside the run, verified vs rejected suggestions',
     load: () => import('../pages/AiAnalysis.jsx'),
+  },
+  {
+    id: 'optimiser',
+    group: 'simulate',
+    permission: P.RUN_SIMULATIONS,
+    path: '/optimiser',
+    title: 'Optimiser',
+    purpose: 'Find the most profitable machine speeds and buffers, proven by simulation.',
+    icon: TrendingUp,
+    concept: 'Genetic algorithm wizard, live generation chart, profit per hour',
+    load: () => import('../pages/Optimiser.jsx'),
   },
   {
     id: 'orders-schedule',

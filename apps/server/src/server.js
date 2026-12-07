@@ -9,6 +9,7 @@ import { createApp } from './app.js';
 import { createJobQueue } from './jobs/queue.js';
 import { attachRealtime } from './realtime/socket.js';
 import { startMachineWatch } from './services/machine-watch.js';
+import { recoverOptimiserJobs, stopOptimiserWorkers } from './services/optimiser.js';
 import { flushMonitoring, initMonitoring } from './services/monitoring.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -46,6 +47,8 @@ connectWithRetry({
   .then(() => {
     // Breakdowns open work orders through a change stream (module 16).
     machineWatch = startMachineWatch({ logger });
+    // Optimisations cut off by a restart are marked failed; queued ones start (module 08).
+    if (config.JOB_PROCESSING) return recoverOptimiserJobs(logger);
   })
   .then(() => logger.info({ jobs: jobs.state, workers: config.SIM_WORKERS }, 'Job queue started'))
   .catch((err) => {
@@ -60,6 +63,7 @@ async function shutdown(signal) {
   await realtime.close().catch(() => {});
   server.close();
   await jobs.stop().catch(() => {});
+  await stopOptimiserWorkers();
   await mongoose.disconnect().catch(() => {});
   await flushMonitoring().catch(() => {});
   process.exit(0);

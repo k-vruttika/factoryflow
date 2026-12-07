@@ -1429,3 +1429,84 @@ started on Command Center.
 1536, 1440 and 1280 px: both exports download.
 
 **Next**: phase 17.
+
+## Phase 17 — Cost-Aware Optimiser (08) and the Gemini model fix
+
+**Built**
+
+- Engine (`packages/sim-engine/src/optimiser.js`, pure): a seeded genetic algorithm over each
+  chosen machine's speed (up to a maximum speed-up, in 0.5 unit/min steps) and the buffer in
+  front of it.
+  - Selection, breeding and mutation: elitism, tournament selection, uniform crossover,
+    Gaussian mutation.
+  - Every candidate is simulated on the same seeds (common random numbers), and repeated
+    candidates come from a cache.
+  - Profit per hour = good units/h × unit price − scrapped units/h × scrap cost − extra
+    speed × speed cost − buffer places × buffer cost (paise).
+  - The current line is always in the first generation, so the best is never worse than it.
+  - The best is re-checked against the current line on 10 fresh paired seeds; `proven` when
+    the 95% interval of the profit gain is above zero.
+- Shared (`optimiser.js`): request schema with limits and defaults (₹500/h per unit/min of
+  speed, ₹1/h per buffer place), statuses, workload estimate; socket event `optimiser:progress`.
+- Server:
+  - `optimiserJobs`: settings, costs, the starting config and bounds, per-generation history,
+    the result with its verification, the changes in the AI-fix format, who applied it.
+  - Jobs run in a worker thread, one at a time per API process (queued jobs claimed
+    atomically).
+  - Each generation is stored and pushed live to the plant.
+  - Cancel terminates the worker, including one running in another process, which notices on
+    its next write.
+  - Jobs cut off by a restart are marked failed at start-up.
+  - The unit price defaults to the product price of the scenario's first batch.
+  - Routes (OpenAPI tag Optimiser): `GET/POST /optimiser/jobs`, `GET /optimiser/jobs/:id`,
+    `POST /optimiser/jobs/:id/cancel` (runSimulations), `POST /optimiser/jobs/:id/apply`
+    (approveChanges).
+  - Apply creates a child scenario with the proven configuration, audited (`scenario.create`,
+    `optimiser.apply`) in one transaction, once.
+- Client: Optimiser page (`/optimiser`, Simulate group):
+  - a three-step wizard: scenario and machines; limits and costs in rupees; search effort with
+    the number of simulated shifts
+  - recent optimisations
+  - a live chart of the best and average profit per generation
+  - progress and Cancel
+  - the result: profit and throughput before and after with the 95% interval, "Proven gain"
+    or "No proven gain", the changes, and "Apply as new scenario" (plant managers and admins)
+- Gemini: `gemini-2.5-flash` is no longer offered to new API keys, so every Gemini call failed;
+  the default model is now `gemini-3.5-flash-lite` (pushed separately). Checked against the
+  live API:
+  - chat streams grounded answers
+  - suggestions come from Gemini
+  - a Gemini fix was verified by re-simulation (+60 units/h, 95% interval +26 to +95)
+- Tests:
+  - engine 40: profit maths, the bottleneck is sped up and others are not, costly changes are
+    not bought, no gain claimed when nothing pays, determinism, bad options
+  - shared 60
+  - server 226: background run with live generations, validation, roles and scope, apply
+    once with audit, no apply without a proven gain, cancel then the next job runs, restart
+    recovery, route documentation
+  - client 190: the wizard sends paise and the chosen machines, a bad rupee amount is caught,
+    the last step does not submit, live progress, cancel, the result and apply, roles
+  - E2E 19/19 (the sidebar list includes Optimiser)
+- Browser checks (throwaway script, 1440 px, seeded data). All 6 pass:
+  1. the page and wizard
+  2. a run started from the wizard updates generation by generation (on Line A: +₹16,486/h
+     profit, +474 units/h; the packer sped up 40 → 48.5/min, four buffers enlarged)
+  3. the result with interval and changes
+  4. apply opens the new scenario
+  5. operators cannot apply; QC inspectors have no Optimiser
+  6. light theme
+
+  The check found and fixed: clicking Next on the second step also started an optimisation
+  (React turned the Next button into the submit button during the click).
+
+**How to run**
+
+`npm run dev`, then Optimiser → pick a scenario → Next, Next → Start optimisation. Defaults
+take about 400 simulated shifts (a minute or two); lower "Generations" for a quick look.
+
+**Known gaps**
+
+- Speed and buffer size only; reject rates, MTBF/MTTR and batch order are not part of the
+  search. Machine cost is a linear price per unit/min, the same for every machine.
+- One optimisation at a time per API process; a restart fails a running one (start it again).
+- The cost figures are inputs, not plant data.

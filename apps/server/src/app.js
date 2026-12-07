@@ -27,6 +27,8 @@ import {
 } from './routes/maintenance.js';
 import { configureNotifier } from './services/notify.js';
 import { configureReports } from './services/reports.js';
+import { configureOptimiser } from './services/optimiser.js';
+import { OPTIMISER_MOUNT, createOptimiserRouter } from './routes/optimiser.js';
 import {
   ANALYTICS_MOUNT,
   AUDIT_MOUNT,
@@ -82,6 +84,7 @@ export function createApp({
   // Alerts (module 17) email through this app's mailer and link to APP_URL.
   configureNotifier({ mailer, config, logger });
   configureReports({ mailer, config, logger });
+  configureOptimiser({ logger, config });
   const app = express();
   app.disable('x-powered-by');
   if (config.TRUST_PROXY > 0) app.set('trust proxy', config.TRUST_PROXY);
@@ -129,6 +132,7 @@ export function createApp({
   app.use(`${API_PREFIX}${ANALYTICS_MOUNT}`, createAnalyticsRouter({ config }));
   app.use(`${API_PREFIX}${REPORTS_MOUNT}`, createReportsRouter({ config }));
   app.use(`${API_PREFIX}${AUDIT_MOUNT}`, createAuditRouter({ config }));
+  app.use(`${API_PREFIX}${OPTIMISER_MOUNT}`, createOptimiserRouter({ config }));
   app.use(`${API_PREFIX}${PREDICTIONS_MOUNT}`, createPredictionsRouter({ config }));
   app.use(`${API_PREFIX}${SEARCH_MOUNT}`, createSearchRouter({ config }));
   app.use(`${API_PREFIX}${AI_MOUNT}`, createAiRouter({ config, jobs, ai, limiters }));

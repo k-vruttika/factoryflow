@@ -15,6 +15,7 @@ export * from './inventory.js';
 export * from './qc.js';
 export * from './maintenance.js';
 export * from './production.js';
+export * from './optimiser.js';
 export * from './ai.js';
 export * from './prediction.js';
 

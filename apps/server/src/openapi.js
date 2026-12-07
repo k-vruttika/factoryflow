@@ -6,6 +6,8 @@ import {
   notificationListQuerySchema,
   analyticsQuerySchema,
   auditListQuerySchema,
+  createOptimiserJobSchema,
+  optimiserJobListQuerySchema,
   createProductionLogSchema,
   createReportSchema,
   productionDraftQuerySchema,
@@ -631,6 +633,43 @@ function planningPaths() {
     },
     '/audit/facets': {
       get: op('Audit', 'Actions, entity types and people in the audit log (for filters)'),
+    },
+    '/optimiser/jobs': {
+      get: op('Optimiser', 'Optimisations of the plant, newest first', {
+        query: optimiserJobListQuerySchema,
+        description: 'Needs runSimulations.',
+      }),
+      post: op('Optimiser', 'Start a cost-aware optimisation of a scenario', {
+        requestBody: createOptimiserJobSchema,
+        status: 201,
+        description:
+          'Needs runSimulations. A genetic algorithm over the speed of the chosen machines (up to maxSpeedUpPct faster) and the buffer in front of them, scored on profit per hour: good units × unit price − scrapped units × scrap cost − extra speed × speedCostPaise − buffer places × bufferCostPaise (paise per hour). Runs in a worker thread, one at a time per API process; each generation is appended to history and sent as optimiser:progress. The best is then re-checked against the scenario on 10 fresh paired seeds (95% interval).',
+        errors: {
+          400: 'Unknown machine, nothing to optimise, or no unit price',
+          404: 'Scenario not found',
+        },
+      }),
+    },
+    '/optimiser/jobs/{id}': {
+      get: op('Optimiser', 'One optimisation with its generations and result', {
+        path: id,
+        errors: nf,
+      }),
+    },
+    '/optimiser/jobs/{id}/cancel': {
+      post: op('Optimiser', 'Cancel a queued or running optimisation', {
+        path: id,
+        errors: { ...nf, 409: 'Already finished' },
+      }),
+    },
+    '/optimiser/jobs/{id}/apply': {
+      post: op('Optimiser', 'Apply the best configuration as a new scenario', {
+        path: id,
+        status: 201,
+        description:
+          'Needs approveChanges. Only when the re-check proved a profit gain. Creates a child scenario; audited (scenario.create, optimiser.apply) in one transaction.',
+        errors: { ...nf, 409: 'Not finished, no proven gain, or already applied' },
+      }),
     },
   };
 }
@@ -1572,6 +1611,7 @@ export function buildOpenApiSpec({ version }) {
       { name: 'Analytics' },
       { name: 'Reports' },
       { name: 'Audit' },
+      { name: 'Optimiser' },
       { name: 'AI' },
       { name: 'Prediction' },
       { name: 'Platform' },

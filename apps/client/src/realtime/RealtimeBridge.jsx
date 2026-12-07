@@ -4,6 +4,7 @@ import { SOCKET_EVENTS as E, ACTIVE_RUN_STATUSES } from '@factoryflow/shared';
 import { useToast } from '../components/ui';
 import { selectAccessToken, selectCurrentUser } from '../store/authSlice.js';
 import { baseApi } from '../store/api.js';
+import { optimiserApi } from '../store/optimiserApi.js';
 import { simulationApi } from '../store/simulationApi.js';
 import { maintenanceApi } from '../store/maintenanceApi.js';
 import { connectRealtime, disconnectRealtime, retryRealtime } from './client.js';
@@ -77,6 +78,11 @@ export default function RealtimeBridge() {
       });
     };
     // A shift was logged (module 12): OEE figures and the shift log change.
+    // An optimisation moved on (module 08): its page and the list follow live.
+    const onOptimiser = ({ job }) => {
+      dispatch(optimiserApi.util.upsertQueryData('getOptimiserJob', job.id, job));
+      dispatch(baseApi.util.invalidateTags([{ type: 'Optimiser', id: 'LIST' }]));
+    };
     const onProduction = () =>
       dispatch(baseApi.util.invalidateTags(['Oee', 'ProductionLogs', 'Audit']));
     // An AI fix was proposed, verified, rejected or applied (module 09).
@@ -100,6 +106,7 @@ export default function RealtimeBridge() {
     socket.on(E.WORKORDER_ASSIGNED, onWorkOrder);
     socket.on(E.MACHINE_STATUS, onMachine);
     socket.on(E.PRODUCTION_LOGGED, onProduction);
+    socket.on(E.OPTIMISER_PROGRESS, onOptimiser);
     socket.on(E.NOTIFICATION_NEW, onNotification);
     socket.on(E.QC_INSPECTION, onInspection);
     socket.on(E.QC_REJECT_RATE, onRejectRate);
@@ -116,6 +123,7 @@ export default function RealtimeBridge() {
       socket.off(E.WORKORDER_ASSIGNED, onWorkOrder);
       socket.off(E.MACHINE_STATUS, onMachine);
       socket.off(E.PRODUCTION_LOGGED, onProduction);
+      socket.off(E.OPTIMISER_PROGRESS, onOptimiser);
       socket.off(E.NOTIFICATION_NEW, onNotification);
       socket.off(E.QC_INSPECTION, onInspection);
       socket.off(E.QC_REJECT_RATE, onRejectRate);

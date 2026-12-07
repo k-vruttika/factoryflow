@@ -24,3 +24,11 @@ export {
   summariseReplications,
 } from './montecarlo.js';
 export { MOCK_MACHINES, MOCK_SCRIPT, mockEventStream, mockEvents } from './mock-stream.js';
+export {
+  OPTIMISER_DEFAULTS,
+  applyGenes,
+  baselineGenes,
+  optimise,
+  profitOf,
+  verify as verifyOptimisation,
+} from './optimiser.js';

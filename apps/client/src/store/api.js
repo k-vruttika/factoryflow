@@ -32,6 +32,7 @@ export const baseApi = createApi({
     'Audit',
     'Ai',
     'Prediction',
+    'Optimiser',
   ],
   endpoints: (build) => ({
     // 503 means the API is up but degraded; its body still describes the problem.

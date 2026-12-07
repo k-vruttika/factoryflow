@@ -77,6 +77,7 @@ export const SOCKET_EVENTS = Object.freeze({
   AI_SUGGESTION: 'ai:suggestion',
   PREDICTION_ALERT: 'prediction:alert',
   PREDICTION_MODEL: 'prediction:model',
+  OPTIMISER_PROGRESS: 'optimiser:progress',
   // client → server (with an acknowledgement callback)
   LINE_WATCH: 'line:watch',
   LINE_UNWATCH: 'line:unwatch',

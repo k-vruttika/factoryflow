@@ -10,6 +10,7 @@ const PAGES = [
   ['Simulation Runs', '/simulation-runs'],
   ['Bottleneck Intelligence', '/bottleneck-intelligence'],
   ['AI Analysis', '/ai-analysis'],
+  ['Optimiser', '/optimiser'],
   ['Orders and Schedule', '/orders-schedule'],
   ['Inventory', '/inventory'],
   ['OEE Analytics', '/oee-analytics'],

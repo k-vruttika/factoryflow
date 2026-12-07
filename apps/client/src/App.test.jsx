@@ -10,11 +10,11 @@ beforeEach(() => {
   mockApi({}, { user: admin });
 });
 
-test('the sidebar lists all 14 pages by name, in task groups, for an admin', async () => {
+test('the sidebar lists all 15 pages by name, in task groups, for an admin', async () => {
   renderApp('/');
   const nav = await screen.findByRole('navigation', { name: 'Primary' });
-  expect(within(nav).getAllByRole('link')).toHaveLength(14);
-  expect(pages).toHaveLength(14);
+  expect(within(nav).getAllByRole('link')).toHaveLength(15);
+  expect(pages).toHaveLength(15);
   const groups = within(nav)
     .getAllByRole('heading', { level: 2 })
     .map((h) => h.textContent);

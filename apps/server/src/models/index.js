@@ -18,3 +18,4 @@ export { Notification, WorkOrder, toNotificationDto, toWorkOrderDto } from './Wo
 export { ProductionLog, Report, toProductionLogDto, toReportDto } from './Production.js';
 export { AiConversation, AiSuggestion, toMessageDto, toSuggestionDto } from './Ai.js';
 export { Prediction, PredictionModel, toModelDto, toPredictionDto } from './Prediction.js';
+export { OptimiserJob, toOptimiserJobDto } from './Optimiser.js';

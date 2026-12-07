@@ -8,12 +8,12 @@ const inputClass =
 const FieldIds = createContext(null);
 
 /** <Form form={useForm(...)} onSubmit={...}>: wires React Hook Form's context to a real <form>. */
-export function Form({ form, onSubmit, className, children, ...props }) {
+export function Form({ form, onSubmit, onInvalid, className, children, ...props }) {
   return (
     <FormProvider {...form}>
       <form
         noValidate
-        onSubmit={form.handleSubmit(onSubmit)}
+        onSubmit={form.handleSubmit(onSubmit, onInvalid)}
         className={cn('space-y-4', className)}
         {...props}
       >

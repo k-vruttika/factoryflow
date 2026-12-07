@@ -42,3 +42,18 @@ export async function freeCloneName(source) {
   }
   return `${base} ${Date.now()})`;
 }
+
+/** "Line A baseline + M02 fix", then "... 2", ...: the first name free on the line. */
+export async function freeScenarioName(source, base) {
+  const stem = base.slice(0, 74);
+  for (let n = 1; n < 100; n++) {
+    const name = n === 1 ? stem : `${stem} ${n}`;
+    const taken = await Scenario.exists({
+      plantId: source.plantId,
+      lineId: source.lineId,
+      name,
+    }).collation({ locale: 'en', strength: 2 });
+    if (!taken) return name;
+  }
+  return `${stem} ${Date.now()}`.slice(0, 80);
+}
