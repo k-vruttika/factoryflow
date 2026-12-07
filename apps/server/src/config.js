@@ -100,7 +100,7 @@ const envSchema = z
     /** gemini or mock (offline, deterministic). Default: gemini when a key is set, else mock. */
     AI_PROVIDER: z.enum(['mock', 'gemini']).optional(),
     GEMINI_API_KEY: z.string().optional(),
-    GEMINI_MODEL: z.string().min(1).default('gemini-2.5-flash'),
+    GEMINI_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
     AI_TIMEOUT: duration('60s', { min: 1000, max: 600_000 }),
     /** AI requests (chat questions and fix proposals) per user per window. */
     AI_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(60),
