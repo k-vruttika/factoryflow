@@ -1776,7 +1776,17 @@ on the Command Center. Start a run to watch a live flow.
 ## Seed: a line edited in the Line Designer no longer breaks npm run seed
 
 - If a line was edited into a shape that cannot be simulated (for example a machine added but
-  not connected), `npm run seed` keeps that line's earlier baseline scenario (or skips its
-  baseline run) and prints a warning naming the line and the reason, instead of failing.
-- Test: seeding again after adding an unconnected machine to Line A keeps "Line A baseline"
-  and returns the warning.
+  not connected), `npm run seed` skips that line's baseline run and prints a warning naming the
+  line and the reason, instead of failing. (A first version fell back to an older baseline of
+  other machines, which became the line's newest run; that stray run was removed from the dev
+  database.)
+- Test: seeding again after adding an unconnected machine to Line A adds no run and returns
+  the warning.
+
+## Prediction: a run of an older line layout is explained, not an error
+
+- When a run was simulated with other machines than the prediction model knows (the line was
+  changed since), the API's 409 now lists both machine sequences, and the Prediction panel
+  explains it ("This run is of a different line layout", with both sequences) instead of
+  "Something went wrong". Retraining only helps after the changed line has run twice.
+- Tests: server (409 details), client (the explanation instead of the error state).

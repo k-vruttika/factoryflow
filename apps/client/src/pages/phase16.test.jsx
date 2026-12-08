@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { PLANT_ID, makeUser, mockApi, renderApp } from '../test/utils.jsx';
+import { PLANT_ID, jsonResponse, makeUser, mockApi, renderApp } from '../test/utils.jsx';
 
 const id = (n) => n.toString(16).padStart(24, '0');
 const RUN = id(700);
@@ -159,4 +159,30 @@ describe('bottleneck prediction', () => {
     expect(await screen.findByText('Prediction model v2 trained')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Retrain' })).toBeInTheDocument();
   });
+  test('a run of an older line layout is explained, not shown as an error', async () => {
+    mockApi(
+      base({
+        'GET /predictions/runs/:id': () =>
+          jsonResponse(
+            {
+              error: {
+                code: 'CONFLICT',
+                message: 'This run has different machines than the model was trained on',
+                details: { runMachines: ['M01', 'M02'], modelMachines: ['M01', 'M02', 'M03'] },
+              },
+            },
+            409,
+          ),
+      }),
+      { user: makeUser('qcInspector') },
+    );
+    renderApp(`/bottleneck-intelligence?run=${RUN}`);
+    const panel = await screen.findByRole('region', { name: 'Prediction' }, { timeout: 10_000 });
+    expect(
+      await within(panel).findByText('This run is of a different line layout'),
+    ).toBeInTheDocument();
+    expect(within(panel).getByText('M01 → M02 → M03')).toBeInTheDocument();
+    expect(within(panel).getByText('M01 → M02')).toBeInTheDocument();
+    expect(within(panel).queryByText('Something went wrong')).not.toBeInTheDocument();
+  }, 20_000);
 });

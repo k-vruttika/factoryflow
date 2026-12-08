@@ -137,6 +137,8 @@ export function PredictionPanel({ run }) {
       </h3>
       {prediction.isLoading ? (
         <Skeleton className="h-20 w-full" />
+      ) : prediction.error?.data?.error?.details?.modelMachines ? (
+        <OtherMachines details={prediction.error.data?.error?.details} />
       ) : prediction.error ? (
         <ErrorState message={errorMessage(prediction.error)} onRetry={prediction.refetch} />
       ) : (
@@ -189,5 +191,25 @@ export function PredictionPanel({ run }) {
         </p>
       )}
     </Panel>
+  );
+}
+
+/** A run of the line as it was before a machine was added or removed: not an error. */
+function OtherMachines({ details }) {
+  const list = (codes) => (codes?.length ? codes.join(' → ') : null);
+  const run = list(details?.runMachines);
+  const model = list(details?.modelMachines);
+  return (
+    <EmptyState
+      title="This run is of a different line layout"
+      description={
+        <>
+          The model knows the line as{' '}
+          {model ? <span className="font-mono">{model}</span> : 'it was'}, but this run was
+          simulated with {run ? <span className="font-mono">{run}</span> : 'other machines'}. Pick a
+          run of the current line. After changing the line, run it at least twice, then retrain.
+        </>
+      }
+    />
   );
 }

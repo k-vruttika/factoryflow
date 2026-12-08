@@ -554,12 +554,9 @@ async function seedScenarios(plant, lines, req, warnings = []) {
     const { config, error } = lineToScenarioConfig(dto, { batches });
     if (error) {
       // The line was edited (Line Designer) into a shape that cannot be simulated yet, e.g. a
-      // machine not connected. Keep its earlier baseline if there is one; never fail the seed.
-      warnings.push(
-        `${line.name}: no new baseline (${error}).` +
-          (existing ? ` Kept "${existing.name}".` : ' Its baseline run is skipped.'),
-      );
-      if (existing) out.push({ def, line, scenario: existing });
+      // machine not connected. Skip its baseline run: an older baseline would be of other
+      // machines (and become the line's newest run). Never fail the seed.
+      warnings.push(`${line.name}: baseline run skipped (${error}).`);
       continue;
     }
     const scenario = await Scenario.create({

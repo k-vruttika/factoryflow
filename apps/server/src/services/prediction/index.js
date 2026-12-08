@@ -160,7 +160,11 @@ export async function predictRun(run, modelDoc) {
   if (existing) return existing;
   const ids = modelDoc.stations.map((s) => s.id);
   if (!sameIds(idsOf(run), ids)) {
-    throw conflict('This run has different machines than the model was trained on; retrain it');
+    const codes = (stations) => stations.map((st) => st.code);
+    throw conflict('This run has different machines than the model was trained on', {
+      runMachines: codes(run.config?.stations ?? []),
+      modelMachines: codes(modelDoc.stations),
+    });
   }
   const data = await loadRunData(run);
   const samples = runSamples(data, ids, {

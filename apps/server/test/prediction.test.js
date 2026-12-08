@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { defaultMachine } from '@factoryflow/shared';
-import { Prediction, PredictionModel } from '../src/models/index.js';
+import { Prediction, PredictionModel, SimulationRun } from '../src/models/index.js';
 import { alertSummary, alertsFrom, runSamples } from '../src/services/prediction/features.js';
 import {
   bearer,
@@ -219,5 +219,23 @@ describe('prediction API', () => {
     expect(r.status).toBe(409);
     expect(r.body.error.details).toEqual({ runs: 0, needed: 3 });
     expect(await PredictionModel.countDocuments({ lineId: other.line.id })).toBe(0);
+  });
+
+  test('a run of other machines than the model says which, as a 409', async () => {
+    const run = await SimulationRun.findById(lastRun.id).lean();
+    const { _id: _ignored, ...copy } = run;
+    const older = await SimulationRun.create({
+      ...copy,
+      jobKey: `${run.jobKey}-older`,
+      idempotencyKey: `${run.idempotencyKey ?? 'run'}-older`,
+      config: { ...run.config, stations: run.config.stations.slice(0, 2) },
+    });
+    const res = await as('qcA').get(`/api/v1/predictions/runs/${older._id}`);
+    expect(res.status).toBe(409);
+    expect(res.body.error.details).toEqual({
+      runMachines: ['M01', 'M02'],
+      modelMachines: ['M01', 'M02', 'M03'],
+    });
+    await SimulationRun.deleteOne({ _id: older._id });
   });
 });

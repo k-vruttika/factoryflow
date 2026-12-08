@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { defaultMachine, lineOverviewSchema } from '@factoryflow/shared';
-import { Line, Machine, Product } from '../src/models/index.js';
+import { Line, Machine, Product, SimulationRun } from '../src/models/index.js';
 import { DEFAULT_SEED_PASSWORD, seedDatabase } from '../src/seed.js';
 import {
   bearer,
@@ -156,17 +156,19 @@ describe('line filters', () => {
 });
 
 describe('seeding again', () => {
-  test('a line with an unconnected machine keeps its baseline instead of failing the seed', async () => {
+  test('a line with an unconnected machine skips its baseline run instead of failing', async () => {
     const lineA = lineByName['Line A'];
+    const runsBefore = await SimulationRun.countDocuments({ lineId: lineA });
     const res = await request(app)
       .post('/api/v1/machines')
       .set(bearer(token))
       .send({ lineId: lineA, ...defaultMachine('packer') });
     expect(res.status).toBe(201);
     const again = await seedDatabase(config);
-    expect(again.scenarios.map((s) => s.name)).toContain('Line A baseline');
     expect(again.warnings).toEqual([
-      expect.stringMatching(/^Line A: no new baseline \(.*\)\. Kept "Line A baseline"\.$/),
+      expect.stringMatching(/^Line A: baseline run skipped \(.+\)\.$/),
     ]);
+    // No run of an older, other-shaped baseline is added to the line.
+    expect(await SimulationRun.countDocuments({ lineId: lineA })).toBe(runsBefore);
   }, 300_000);
 });
