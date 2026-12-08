@@ -8,10 +8,24 @@ import { LineContent } from './LineScene.jsx';
 // run on the same clock. The selected line is in focus (the camera glides to it); the others
 // stay visible, dimmed. Clicking another line, or its name, selects it.
 
-const cameraGoal = (row, width) => {
-  const span = Math.max(width + 5, 8);
-  const target = new Vector3(0.8, 0, row.z - 0.6);
-  return { target, position: new Vector3(0.8, span * 0.52, row.z + span * 0.66), span };
+/**
+ * Where the camera looks. A line: close and low over its first machines, so each product and its
+ * change at every machine is readable (orbit or pan to follow it down the line). A machine: close
+ * in front of it.
+ */
+const cameraGoal = (row, layout, machine) => {
+  if (machine) {
+    const [x, , z] = machine.position;
+    const target = new Vector3(x + 0.4, 0.3, row.z + z);
+    return { target, position: new Vector3(x + 0.4, 2.4, row.z + z + 3.6) };
+  }
+  const xs = layout?.machines.map((m) => m.position[0]) ?? [0];
+  const start = Math.min(...xs);
+  const x = Math.min(start + 3.2, (start + Math.max(...xs)) / 2);
+  return {
+    target: new Vector3(x, 0.2, row.z),
+    position: new Vector3(x, 4.4, row.z + 7),
+  };
 };
 
 /** Moves the camera to the selected line when it changes; the user can orbit freely after. */
@@ -62,11 +76,13 @@ export default function PlantScene({
     lines.findIndex((l) => l.id === selectedLineId),
   );
   const row = placement.rows[index] ?? { z: 0 };
+  const focusLayout = lines[index]?.layout;
+  const focusMachine = focusLayout?.machines.find((m) => m.id === selectedId) ?? null;
   const goal = useMemo(
-    () => cameraGoal(row, lines[index]?.layout.size[0] ?? 8),
-    // A new goal only when another line is chosen (or the floor changes).
+    () => cameraGoal(row, focusLayout, focusMachine),
+    // A new goal only when another line or machine is chosen (or the floor changes).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [row.z, index, lines.length],
+    [row.z, index, lines.length, focusMachine?.id, Boolean(focusLayout)],
   );
   const floor = Math.max(placement.width, placement.depth) + 8;
 
@@ -114,27 +130,30 @@ export default function PlantScene({
               animate={animate}
               dim={!focused}
             />
-            <Html
-              position={[first[0], 1.75, first[2]]}
-              center
-              distanceFactor={10}
-              zIndexRange={[20, 0]}
-            >
-              <button
-                type="button"
-                onClick={() => onSelectLine(l.id)}
-                aria-pressed={focused}
-                className={
-                  'whitespace-nowrap rounded border px-2 py-1 text-left text-xs ' +
-                  (focused
-                    ? 'border-text bg-surface text-text'
-                    : 'bg-surface/80 text-muted hover:text-text')
-                }
+            {/* Line names step aside while a machine is in close-up. */}
+            {!focusMachine && (
+              <Html
+                position={[first[0], 1.75, first[2]]}
+                center
+                distanceFactor={10}
+                zIndexRange={[20, 0]}
               >
-                <span className="block font-semibold">{l.name}</span>
-                {l.subtitle && <span className="block text-2xs">{l.subtitle}</span>}
-              </button>
-            </Html>
+                <button
+                  type="button"
+                  onClick={() => onSelectLine(l.id)}
+                  aria-pressed={focused}
+                  className={
+                    'whitespace-nowrap rounded border px-2 py-1 text-left text-xs ' +
+                    (focused
+                      ? 'border-text bg-surface text-text'
+                      : 'bg-surface/80 text-muted hover:text-text')
+                  }
+                >
+                  <span className="block font-semibold">{l.name}</span>
+                  {l.subtitle && <span className="block text-2xs">{l.subtitle}</span>}
+                </button>
+              </Html>
+            )}
           </group>
         );
       })}
@@ -142,7 +161,8 @@ export default function PlantScene({
         makeDefault
         enablePan
         maxPolarAngle={Math.PI / 2.2}
-        minDistance={2}
+        minDistance={1.5}
+        zoomSpeed={1.6}
         maxDistance={floor * 2.2}
       />
       <CameraRig goal={goal} reduceMotion={reduceMotion} />

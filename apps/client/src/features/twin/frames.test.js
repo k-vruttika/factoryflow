@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import { LINE_GAP, plantPlacement, productTypeOf, sceneLayout } from './frames.js';
+import {
+  LINE_GAP,
+  flowOrder,
+  plantPlacement,
+  productLooks,
+  productTypeOf,
+  sceneLayout,
+} from './frames.js';
 
 const machine = (id, type, x) => ({ id, code: id.toUpperCase(), name: id, type, x });
 // m1 → buffer → m2 → m3, left to right.
@@ -52,5 +59,55 @@ describe('3D factory helpers', () => {
     expect(rows[1].z - rows[0].z).toBeCloseTo(rows[0].depth / 2 + LINE_GAP + rows[1].depth / 2);
     expect(rows[0].z + rows[2].z).toBeCloseTo(0); // centred
     expect(plantPlacement([]).rows).toEqual([]);
+  });
+});
+
+describe('flowOrder', () => {
+  test('follows the conveyors from the first machine, not the drawing order', () => {
+    const layout = {
+      machines: [{ id: 'c' }, { id: 'a' }, { id: 'b' }],
+      conveyors: [
+        { upId: 'b', downId: 'c' },
+        { upId: 'a', downId: 'b' },
+      ],
+    };
+    expect(flowOrder(layout)).toEqual(['a', 'b', 'c']);
+  });
+
+  test('a lone machine is its own flow; a loop with no start has none', () => {
+    expect(flowOrder({ machines: [{ id: 'a' }], conveyors: [] })).toEqual(['a']);
+    const loop = {
+      machines: [{ id: 'a' }, { id: 'b' }],
+      conveyors: [
+        { upId: 'a', downId: 'b' },
+        { upId: 'b', downId: 'a' },
+      ],
+    };
+    expect(flowOrder(loop)).toEqual([]);
+  });
+});
+
+describe('productLooks', () => {
+  test('a bottle gains one visible change per machine it leaves', () => {
+    const looks = productLooks(
+      ['rinser', 'filler', 'capper', 'labeller', 'qcInspection', 'packer'],
+      'liquid',
+    );
+    expect(looks.map((l) => [...l].at(-1) ?? 'raw')).toEqual([
+      'raw',
+      'clean',
+      'filled',
+      'capped',
+      'labelled',
+      'checked',
+      'cased',
+    ]);
+    expect([...looks[3]]).toEqual(['clean', 'filled', 'capped']);
+  });
+
+  test('machines that do not change the product keep its look', () => {
+    const looks = productLooks(['feeder', 'mystery', 'oven'], 'solid');
+    expect([...looks[2]]).toEqual(['dough']);
+    expect([...looks[3]]).toEqual(['dough', 'baked']);
   });
 });

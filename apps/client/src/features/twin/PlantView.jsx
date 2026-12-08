@@ -175,12 +175,10 @@ export function PlantView({
             Bottleneck
           </span>
           <span className="flex items-center gap-1.5">
-            <span
-              className="h-2.5 w-6 rounded-sm bg-gradient-to-r from-muted to-good"
-              aria-hidden="true"
-            />
-            Unit: raw → finished
+            <span className="h-2.5 w-2.5 rounded-sm bg-cause-rework" aria-hidden="true" />
+            Rejected into bin
           </span>
+          <span>Each machine changes the product it lets out · click a machine to zoom in</span>
           <span className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-good" aria-hidden="true" />
             Packed case

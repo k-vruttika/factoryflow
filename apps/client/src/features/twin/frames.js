@@ -32,7 +32,15 @@ export function sceneLayout(line) {
   const pos = new Map(nodes.map((n) => [n.id, [cx(n) - midX, 0, cz(n) - midZ]]));
   const machines = (line.machines ?? [])
     .filter((m) => pos.has(m.id))
-    .map((m) => ({ id: m.id, code: m.code, name: m.name, type: m.type, position: pos.get(m.id) }));
+    .map((m) => ({
+      id: m.id,
+      code: m.code,
+      name: m.name,
+      type: m.type,
+      speed: m.speed ?? null,
+      rejectRate: m.rejectRate ?? 0,
+      position: pos.get(m.id),
+    }));
   const buffers = (line.buffers ?? [])
     .filter((b) => pos.has(b.id))
     .map((b) => ({ id: b.id, name: b.name, capacity: b.capacity, position: pos.get(b.id) }));
@@ -139,4 +147,83 @@ export function plantPlacement(layouts) {
     return row;
   });
   return { rows, depth: total, width: Math.max(4, ...layouts.map((l) => l.size[0])) };
+}
+
+/**
+ * The machines of a line in flow order, from its conveyors (through buffers): ids, first to
+ * last. Machines not joined to the flow are left out.
+ */
+export function flowOrder(layout) {
+  const next = new Map();
+  const hasUp = new Set();
+  for (const c of layout.conveyors) {
+    if (!c.upId || !c.downId || c.upId === c.downId) continue;
+    next.set(c.upId, c.downId);
+    hasUp.add(c.downId);
+  }
+  const start = layout.machines.find((m) => next.has(m.id) && !hasUp.has(m.id))?.id;
+  if (!start) return layout.machines.length === 1 ? [layout.machines[0].id] : [];
+  const order = [start];
+  while (next.has(order.at(-1)) && order.length <= layout.machines.length) {
+    const n = next.get(order.at(-1));
+    if (order.includes(n)) break;
+    order.push(n);
+  }
+  return order;
+}
+
+/** What each machine type does to the product, per product type (shown in 3D). */
+export const PRODUCT_STEPS = {
+  liquid: {
+    rinser: 'clean',
+    filler: 'filled',
+    capper: 'capped',
+    sealer: 'capped',
+    labeller: 'labelled',
+    qcInspection: 'checked',
+    checkweigher: 'checked',
+    packer: 'cased',
+    casePacker: 'cased',
+    cartoner: 'cased',
+  },
+  solid: {
+    feeder: 'dough',
+    former: 'shaped',
+    oven: 'baked',
+    cooler: 'cooled',
+    qcInspection: 'checked',
+    checkweigher: 'checked',
+    wrapper: 'wrapped',
+    cartoner: 'cased',
+    packer: 'cased',
+    casePacker: 'cased',
+  },
+  powder: {
+    sifter: 'sifted',
+    blender: 'blended',
+    augerFiller: 'filled',
+    filler: 'filled',
+    sealer: 'sealed',
+    checkweigher: 'checked',
+    qcInspection: 'checked',
+    labeller: 'labelled',
+    casePacker: 'cased',
+    packer: 'cased',
+    cartoner: 'cased',
+  },
+};
+
+/**
+ * The product's features after each machine of the flow: looks[0] = raw (before the first
+ * machine), looks[k + 1] = after machine k. Each look is a Set of features.
+ */
+export function productLooks(machineTypes, productType) {
+  const steps = PRODUCT_STEPS[productType] ?? PRODUCT_STEPS.liquid;
+  const looks = [new Set()];
+  for (const type of machineTypes) {
+    const next = new Set(looks.at(-1));
+    if (steps[type]) next.add(steps[type]);
+    looks.push(next);
+  }
+  return looks;
 }

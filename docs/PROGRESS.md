@@ -1723,3 +1723,49 @@ on the Command Center. Start a run to watch a live flow.
 - The lines not selected always play their latest finished run (the run picker is for the
   selected line).
 - Products of a line share one shape, even when a line makes two products.
+
+## 3D Factory: products you can watch through every machine
+
+**Built**
+
+- Products move slowly along the belt in real time, through see-through machines, one product
+  in a machine at a time. Each machine holds its product for a while, longer on slower
+  machines, so a queue forms in front of the slow ones.
+- Each machine changes the product it lets out, so the change shows as the product leaves the
+  box:
+  - Line A, bottles: grey, then rinsed clean, filled (juice), capped, labelled (green band),
+    QC-checked (green dot), then packed into a carton.
+  - Line B, biscuits: dough, shaped, baked, cooled, checked, wrapped, cased.
+  - Line C, powder: sifted, blended, pouch filled, sealed, checked, labelled, cased.
+- QC machines push rejected products sideways off the belt into a reject bin, in the rework
+  colour.
+- Breakdown, changeover and blocked states in the run, at the playhead, hold the product in
+  that machine. The belt behind it backs up and the belt after it empties.
+- Finished cartons stack up after the last machine, with the run's case count.
+- Camera:
+  - The default view is close and low over the first machines of the selected line.
+  - Clicking a machine (in 3D or in the strip) flies the camera in close to it. Clicking empty
+    floor flies it back.
+  - Line name labels hide in a close-up.
+- The products are drawn about 1.7× life size, so the caps, labels and checks can be read.
+- The old queue piles, flowing belt units and the units that followed the run are gone. The
+  product stream replaces them.
+
+**Tests**
+
+- client: flow order follows the conveyors, and product looks gain one change per machine
+
+**Browser checks** (throwaway script, 1440 px, seeded dev data):
+
+1. Pass. Default view: on Line A, bottles go clean after M01, then blue juice, then a cap,
+   moving slowly.
+2. Pass. M05 close-up: labelled and checked bottles enter, and cartons come out to the stack.
+3. Pass. M04 (QC) close-up: bottles leave with the green check mark.
+4. Not caught. The run did not break down within the timed close-up window. The hold logic
+   reads the same frame states as the breakdown signs.
+
+**Known gaps**
+
+- The stream is a picture of the run's machine states, not a replay of individual simulated
+  units. Its pace is fixed in real time, whatever the playback speed.
+- The packer turns each product into one carton; it does not group several products into a case.
