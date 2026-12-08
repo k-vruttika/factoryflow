@@ -169,7 +169,7 @@ export function Buffer({ b, color, dim }) {
 /** Belt speed (scene units per real second), space between products, time in a machine. */
 const SPEED = 0.34;
 const GAP = 0.62;
-// Products are drawn larger than life so each change (cap, label, tick) reads from the camera.
+// Products are drawn larger than life so each change (cap, label, carton) reads from the camera.
 const PRODUCT_SCALE = 1.7;
 const DWELL = 1.6;
 const FALL_SEC = 0.9;
@@ -266,14 +266,6 @@ const PARTS = {
       (f) => f.has('labelled') && !f.has('cased'),
       () => 'good',
     ],
-    [
-      'tick',
-      'sphere',
-      [0.035, 8, 8],
-      0.42,
-      (f) => f.has('checked') && !f.has('cased'),
-      () => 'good',
-    ],
     ['carton', 'box', [0.34, 0.26, 0.3], 0.13, (f) => f.has('cased'), () => 'good'],
   ],
   solid: [
@@ -300,14 +292,6 @@ const PARTS = {
       [0.35, 0.095, 0.07],
       0.045,
       (f) => f.has('wrapped') && !f.has('cased'),
-      () => 'good',
-    ],
-    [
-      'tick',
-      'sphere',
-      [0.035, 8, 8],
-      0.16,
-      (f) => f.has('checked') && !f.has('cased'),
       () => 'good',
     ],
     ['carton', 'box', [0.34, 0.26, 0.3], 0.13, (f) => f.has('cased'), () => 'good'],
@@ -343,14 +327,6 @@ const PARTS = {
       [0.185, 0.08, 0.085],
       0.12,
       (f) => f.has('labelled') && !f.has('cased'),
-      () => 'good',
-    ],
-    [
-      'tick',
-      'sphere',
-      [0.035, 8, 8],
-      0.32,
-      (f) => f.has('checked') && !f.has('cased'),
       () => 'good',
     ],
     ['carton', 'box', [0.34, 0.26, 0.3], 0.13, (f) => f.has('cased'), () => 'good'],

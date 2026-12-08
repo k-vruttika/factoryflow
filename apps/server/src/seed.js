@@ -524,7 +524,7 @@ async function lineDtoOf(line) {
  * The baseline scenario of each line, from the line as it is now. A Line A baseline from before
  * the Capper keeps its 5 machines; the 6-machine one is added beside it.
  */
-async function seedScenarios(plant, lines, req) {
+async function seedScenarios(plant, lines, req, warnings = []) {
   const out = [];
   const products = await Product.find({ plantId: plant._id }).lean();
   const bySku = new Map(products.map((x) => [x.sku, x]));
@@ -552,7 +552,16 @@ async function seedScenarios(plant, lines, req) {
         quantity,
       }));
     const { config, error } = lineToScenarioConfig(dto, { batches });
-    if (error) throw new Error(`Cannot build the ${name} scenario: ${error}`);
+    if (error) {
+      // The line was edited (Line Designer) into a shape that cannot be simulated yet, e.g. a
+      // machine not connected. Keep its earlier baseline if there is one; never fail the seed.
+      warnings.push(
+        `${line.name}: no new baseline (${error}).` +
+          (existing ? ` Kept "${existing.name}".` : ' Its baseline run is skipped.'),
+      );
+      if (existing) out.push({ def, line, scenario: existing });
+      continue;
+    }
     const scenario = await Scenario.create({
       plantId: plant._id,
       lineId: line._id,
@@ -1015,7 +1024,8 @@ export async function seedDatabase(config, { password = DEFAULT_SEED_PASSWORD } 
   const lines = await seedLines(plant, req);
   const products = await seedProducts(plant, lines);
   const inventory = await seedInventory(plant, manager._id);
-  const scenarios = await seedScenarios(plant, lines, req);
+  const warnings = [];
+  const scenarios = await seedScenarios(plant, lines, req, warnings);
   const runs = await seedRuns(plant, scenarios, req);
   const orders = await seedOrders(plant, lines, req);
   const inspections = await seedQc(plant, lines, qcUser);
@@ -1042,5 +1052,6 @@ export async function seedDatabase(config, { password = DEFAULT_SEED_PASSWORD } 
     workOrders,
     productionLogs,
     reports,
+    warnings,
   };
 }

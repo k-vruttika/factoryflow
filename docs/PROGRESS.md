@@ -1734,11 +1734,14 @@ on the Command Center. Start a run to watch a live flow.
 - Each machine changes the product it lets out, so the change shows as the product leaves the
   box:
   - Line A, bottles: grey, then rinsed clean, filled (juice), capped, labelled (green band),
-    QC-checked (green dot), then packed into a carton.
-  - Line B, biscuits: dough, shaped, baked, cooled, checked, wrapped, cased.
-  - Line C, powder: sifted, blended, pouch filled, sealed, checked, labelled, cased.
-- QC machines push rejected products sideways off the belt into a reject bin, in the rework
-  colour.
+    then packed into a carton.
+  - Line B, biscuits: dough, shaped, baked, cooled, wrapped, cased.
+  - Line C, powder: sifted, blended, pouch filled, sealed, labelled, cased.
+- QC machines (QC inspection, checkweigher) do not change the product: good products pass
+  through as they came in, and rejects are pushed sideways off the belt into a reject bin, in
+  the rework colour.
+- Machine codes are not the flow order. On Line A the capper was added after M01-M05 existed,
+  so it is M06 and sits between the filler (M02) and the labeller (M03).
 - Breakdown, changeover and blocked states in the run, at the playhead, hold the product in
   that machine. The belt behind it backs up and the belt after it empties.
 - Finished cartons stack up after the last machine, with the run's case count.
@@ -1759,8 +1762,8 @@ on the Command Center. Start a run to watch a live flow.
 
 1. Pass. Default view: on Line A, bottles go clean after M01, then blue juice, then a cap,
    moving slowly.
-2. Pass. M05 close-up: labelled and checked bottles enter, and cartons come out to the stack.
-3. Pass. M04 (QC) close-up: bottles leave with the green check mark.
+2. Pass. M05 close-up: labelled bottles enter, and cartons come out to the stack.
+3. Pass. M04 (QC) close-up: bottles pass through and rejects drop into the bin.
 4. Not caught. The run did not break down within the timed close-up window. The hold logic
    reads the same frame states as the breakdown signs.
 
@@ -1769,3 +1772,11 @@ on the Command Center. Start a run to watch a live flow.
 - The stream is a picture of the run's machine states, not a replay of individual simulated
   units. Its pace is fixed in real time, whatever the playback speed.
 - The packer turns each product into one carton; it does not group several products into a case.
+
+## Seed: a line edited in the Line Designer no longer breaks npm run seed
+
+- If a line was edited into a shape that cannot be simulated (for example a machine added but
+  not connected), `npm run seed` keeps that line's earlier baseline scenario (or skips its
+  baseline run) and prints a warning naming the line and the reason, instead of failing.
+- Test: seeding again after adding an unconnected machine to Line A keeps "Line A baseline"
+  and returns the warning.

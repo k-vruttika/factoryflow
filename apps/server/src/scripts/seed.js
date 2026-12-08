@@ -47,6 +47,7 @@ try {
   );
   console.log(`Inventory: ${r.inventory.items} packaging items (${r.inventory.created} new)`);
   console.log(`\nDev password for every seeded user: ${password}\n`);
+  for (const w of r.warnings ?? []) console.warn(`Warning: ${w}`);
 } catch (err) {
   console.error(`Seeding failed: ${err.message}`);
   process.exitCode = 1;

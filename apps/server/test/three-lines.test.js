@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { lineOverviewSchema } from '@factoryflow/shared';
+import { defaultMachine, lineOverviewSchema } from '@factoryflow/shared';
 import { Line, Machine, Product } from '../src/models/index.js';
 import { DEFAULT_SEED_PASSWORD, seedDatabase } from '../src/seed.js';
 import {
@@ -153,4 +153,20 @@ describe('line filters', () => {
     expect(kept.status).toBe(200);
     expect(kept.body.product.lineIds).toEqual(product.lineIds);
   });
+});
+
+describe('seeding again', () => {
+  test('a line with an unconnected machine keeps its baseline instead of failing the seed', async () => {
+    const lineA = lineByName['Line A'];
+    const res = await request(app)
+      .post('/api/v1/machines')
+      .set(bearer(token))
+      .send({ lineId: lineA, ...defaultMachine('packer') });
+    expect(res.status).toBe(201);
+    const again = await seedDatabase(config);
+    expect(again.scenarios.map((s) => s.name)).toContain('Line A baseline');
+    expect(again.warnings).toEqual([
+      expect.stringMatching(/^Line A: no new baseline \(.*\)\. Kept "Line A baseline"\.$/),
+    ]);
+  }, 300_000);
 });
