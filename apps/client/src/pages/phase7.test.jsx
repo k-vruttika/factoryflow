@@ -417,4 +417,32 @@ describe('3D factory', () => {
       `/line-designer/${LINE_ID}`,
     );
   });
+
+  test('the factory floor loads every line, each with its latest run', async () => {
+    const other = { ...lineSummary, id: id(501), name: 'Line B' };
+    const api = mockApi(
+      handlers({
+        'GET /lines': list([lineSummary, other]),
+        'GET /lines/:id': ({ url }) => ({
+          line: url.pathname.endsWith(id(501)) ? { ...line, id: id(501), name: 'Line B' } : line,
+        }),
+      }),
+      { user: manager },
+    );
+    renderApp(`/factory-3d?line=${LINE_ID}`);
+    await screen.findByRole('list', { name: 'Machines' });
+    // The other line's layout and latest analysed run are fetched too.
+    await waitFor(() => expect(api.log.some((c) => c.path === `/lines/${id(501)}`)).toBe(true));
+    await waitFor(() =>
+      expect(
+        api.log.some(
+          (c) => c.path === '/analysis/latest' && c.url.searchParams.get('lineId') === id(501),
+        ),
+      ).toBe(true),
+    );
+    // What is happening on the selected line.
+    expect(await screen.findByRole('region', { name: 'What is happening' })).toHaveTextContent(
+      'What is happening on Line A',
+    );
+  });
 });

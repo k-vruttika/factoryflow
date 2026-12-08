@@ -716,7 +716,13 @@ export function simulate(config, options = {}) {
   function buildFlow() {
     const products = (batches.length ? batches : [null]).map((b, p) => {
       const k = packs[p] ?? { good: 0, cases: 0, open: 0 };
-      return { index: p, name: productName(p), packSize: packSizeOf(p), ...k };
+      return {
+        index: p,
+        name: productName(p),
+        productType: productType(p) ?? config.productType ?? null,
+        packSize: packSizeOf(p),
+        ...k,
+      };
     });
     let cumCases = 0;
     const sum = (key) => S.reduce((a, s) => a + s.flow[key], 0);

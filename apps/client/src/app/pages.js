@@ -40,7 +40,7 @@ export const pages = [
     permission: P.VIEW_DASHBOARDS,
     path: '/factory-3d',
     title: '3D Factory',
-    purpose: 'Watch a simulated shift play out on a 3D model of the line.',
+    purpose: 'Watch every line of the factory play a simulated shift in 3D.',
     icon: Box,
     concept: 'Full-screen twin, floating controls, machine inspector',
     load: () => import('../pages/Factory3D.jsx'),

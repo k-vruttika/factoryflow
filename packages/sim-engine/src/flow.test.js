@@ -72,6 +72,10 @@ test('packing: cases = floor(good / packSize) per product', () => {
     flow.products.map((p) => p.packSize),
     [12, 6],
   );
+  assert.deepEqual(
+    flow.products.map((p) => p.productType),
+    ['liquid', 'liquid'],
+  );
   assert.equal(
     flow.totals.good,
     flow.products.reduce((a, p) => a + p.good, 0),

@@ -8,9 +8,9 @@ import { useTwinData } from './useTwinData.js';
  * timeline and the KPI tiles, the selected machine, and what is true at the playhead (frame,
  * bottleneck). A run that arrives live starts playing from the beginning.
  */
-export function useTwin({ lineId, runId }) {
+export function useTwin({ lineId, runId, defaultSpeed = 300 }) {
   const data = useTwinData({ lineId, runId });
-  const [speed, setSpeed] = useState(300);
+  const [speed, setSpeed] = useState(defaultSpeed);
   const [selectedId, setSelectedId] = useState(null);
   const endSec = data.playback?.shiftSec ?? (data.analysis?.run.shiftMinutes ?? 480) * 60;
   const replay = useReplay(endSec, { durationMs: (endSec * 1000) / speed });

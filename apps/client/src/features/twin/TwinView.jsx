@@ -3,7 +3,7 @@ import { Skeleton } from '../../components/ui';
 import { cn } from '../../lib/cn.js';
 import { CauseLegend } from '../bottlenecks/parts.jsx';
 import { flowAt, trackIndex, tracksAt } from '@factoryflow/shared';
-import { ACTIVE_STATES, STATE_LABELS, frameAt, sceneLayout } from './frames.js';
+import { ACTIVE_STATES, STATE_LABELS, frameAt, productTypeOf, sceneLayout } from './frames.js';
 import { useTokenColors } from './useTokenColors.js';
 
 const TwinScene = lazy(() => import('./TwinScene.jsx'));
@@ -18,7 +18,8 @@ export function canUseWebGL() {
   }
 }
 
-class SceneBoundary extends Component {
+/** Shows `fallback` when the 3D scene throws (for example, WebGL lost). */
+export class SceneBoundary extends Component {
   constructor(props) {
     super(props);
     this.state = { failed: false };
@@ -102,6 +103,7 @@ export function TwinView({
   const colors = useTokenColors();
   const [webgl] = useState(canUseWebGL);
   const layout = useMemo(() => sceneLayout(line), [line]);
+  const productType = productTypeOf(line, flow);
   const frame = useMemo(() => frameAt(playback, t ?? 0), [playback, t]);
   // Units of the run's flow (tracked ones) and the cases packed so far.
   const index = useMemo(() => (flow ? trackIndex(flow) : null), [flow]);
@@ -152,6 +154,7 @@ export function TwinView({
                 animate={animate && !reduceMotion}
                 label={label}
                 units={units}
+                productType={productType}
               />
             </Suspense>
           </SceneBoundary>

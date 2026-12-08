@@ -36,9 +36,31 @@ export function sceneLayout(line) {
   const buffers = (line.buffers ?? [])
     .filter((b) => pos.has(b.id))
     .map((b) => ({ id: b.id, name: b.name, capacity: b.capacity, position: pos.get(b.id) }));
-  const conveyors = (line.layout?.edges ?? [])
+  // Each conveyor also knows the machines it joins (through a buffer when there is one), so
+  // the scene can run it while the machine before it works and jam it when the next one stops.
+  const machineIds = new Set(machines.map((m) => m.id));
+  const edges = line.layout?.edges ?? [];
+  const upMachine = (id) => {
+    let node = id;
+    for (let k = 0; k < 4 && node && !machineIds.has(node); k++)
+      node = edges.find((e) => e.to === node)?.from;
+    return machineIds.has(node) ? node : null;
+  };
+  const downMachine = (id) => {
+    let node = id;
+    for (let k = 0; k < 4 && node && !machineIds.has(node); k++)
+      node = edges.find((e) => e.from === node)?.to;
+    return machineIds.has(node) ? node : null;
+  };
+  const conveyors = edges
     .filter((e) => pos.has(e.from) && pos.has(e.to))
-    .map((e) => ({ id: e.id, from: pos.get(e.from), to: pos.get(e.to) }));
+    .map((e) => ({
+      id: e.id,
+      from: pos.get(e.from),
+      to: pos.get(e.to),
+      upId: upMachine(e.from),
+      downId: downMachine(e.to),
+    }));
   const size = [Math.max(...xs) - Math.min(...xs) + 3, Math.max(...zs) - Math.min(...zs) + 3];
   return { machines, buffers, conveyors, size };
 }
@@ -81,4 +103,40 @@ export function recentEvents(events, t, windowSec = 3600, limit = 8) {
     out.push(e);
   }
   return out;
+}
+
+const SOLID_MACHINES = new Set(['feeder', 'former', 'oven', 'cooler', 'wrapper', 'cartoner']);
+const POWDER_MACHINES = new Set(['sifter', 'blender', 'augerFiller', 'checkweigher']);
+
+/**
+ * What a line makes, for the shape of its units: the run's product type when the flow has it,
+ * else read from the machines (an oven or former makes solids, a sifter or blender powders),
+ * else liquid.
+ */
+export function productTypeOf(line, flow) {
+  const fromFlow = flow?.products?.find((p) => p.productType)?.productType;
+  if (fromFlow) return fromFlow;
+  const types = (line?.machines ?? []).map((m) => m.type);
+  if (types.some((t) => POWDER_MACHINES.has(t))) return 'powder';
+  if (types.some((t) => SOLID_MACHINES.has(t))) return 'solid';
+  return 'liquid';
+}
+
+/** Space between two lines on the factory floor (scene units). */
+export const LINE_GAP = 3.2;
+
+/**
+ * Where each line sits on the factory floor: lines side by side across z, in the given order,
+ * each centred on x. Returns [{ z, depth, width }] and the floor's total depth.
+ */
+export function plantPlacement(layouts) {
+  const depths = layouts.map((l) => Math.max(1.5, l.size[1] - 1.5));
+  const total = depths.reduce((a, d) => a + d, 0) + LINE_GAP * Math.max(0, layouts.length - 1);
+  let z = -total / 2;
+  const rows = layouts.map((l, i) => {
+    const row = { z: z + depths[i] / 2, depth: depths[i], width: l.size[0] };
+    z += depths[i] + LINE_GAP;
+    return row;
+  });
+  return { rows, depth: total, width: Math.max(4, ...layouts.map((l) => l.size[0])) };
 }

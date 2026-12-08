@@ -1674,3 +1674,52 @@ on the Command Center. Start a run to watch a live flow.
 - One unit in 20 is followed. A run that hits the 30,000-event cap says so under the strip.
 - Products with no pack size use their type's default. The dev DB products seeded before
   this change have none, which gives the same 12 / 24 / 6.
+
+## 3D Factory: every line on one floor, products and breakdowns you can see
+
+**Built**
+
+- 3D Factory shows the whole factory: Lines A, B and C side by side on one floor, each
+  playing its own run on the same clock.
+  - The selected line (picker, or click a line or its name) is in focus and the camera glides
+    to it. The other two stay visible, dimmed, playing their latest finished run.
+  - The run picker, live runs, the machine inspector and the bottleneck still apply to the
+    selected line.
+- Products look like what the line makes: bottles on Line A, biscuit boxes on Line B, pouches
+  on Line C. The run's product type is used, else it is read from the machines.
+  - Belts carry products while the machine before them works (more of them the more it
+    makes), coloured from raw grey to the finished colour along the line.
+  - A pile of waiting units stands in front of every machine (its queue that minute).
+  - Followed units ride on top of the machine being worked on, arc back when sent for rework
+    (rework colour), and go to the packer, where cases stack up as cartons.
+- Breakdowns and changeovers are visible:
+  - A broken machine turns red, with a "Breakdown" sign and a beacon (it pulses only while
+    playing and never under reduced motion).
+  - Units pile up in front of it, the belt before it stands jammed, and the machines after it
+    starve and fade until it is repaired.
+  - A changeover shows a "Changeover" sign.
+- "What is happening on Line X": the selected line's last simulated hour of events
+  (breakdowns, repairs, rework sends, bottleneck shifts) floats over the scene.
+- The 3D Factory plays at 60× by default, so units can be followed.
+- The Command Center twin uses the same pieces for its one line.
+- The flow's products carry their `productType` (engine).
+
+**Tests**
+
+- client: conveyors joined through a buffer, the product type of a line, line placement on
+  the floor, and the page loading every line's latest run
+- engine: the flow's products carry their type
+
+**Browser checks** (throwaway script, 1440 px, seeded dev data). All pass:
+
+1. three lines on one floor with names; Line A in focus, the others dimmed
+2. playing: bottles on the belts and in the queue piles, carton stack and case count
+3. Line B at a breakdown: M02 red with its sign, a pile in front, the machines after it
+   starved, the event feed says "M02 broke down"; Line C shows a changeover sign
+4. Command Center twin still renders, with no page errors
+
+**Known gaps**
+
+- The lines not selected always play their latest finished run (the run picker is for the
+  selected line).
+- Products of a line share one shape, even when a line makes two products.

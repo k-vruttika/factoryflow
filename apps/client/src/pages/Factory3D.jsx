@@ -3,14 +3,18 @@ import { Boxes } from 'lucide-react';
 import { ButtonLink, EmptyState, ErrorState, Panel, Skeleton } from '../components/ui';
 import { errorMessage } from '../store/api.js';
 import { LineRunPicker, LinePicker } from '../features/twin/pickers.jsx';
-import { LiveBadge, MachineInspector, PlaybackBar } from '../features/twin/parts.jsx';
-import { TwinView } from '../features/twin/TwinView.jsx';
+import { EventFeed, LiveBadge, MachineInspector, PlaybackBar } from '../features/twin/parts.jsx';
+import { PlantView } from '../features/twin/PlantView.jsx';
 import { useTwin } from '../features/twin/useTwin.js';
 import { useRunFlow } from '../features/flow/useRunFlow.js';
 import { useCurrentLine } from '../features/lines/useCurrentLine.js';
 import { PageTitle } from '../layout/PageTitle.jsx';
 
-/** /factory-3d?line=&run=: the full-screen twin with floating controls and an inspector. */
+/**
+ * /factory-3d?line=&run=: the whole factory floor, every line side by side, with floating
+ * controls, the selected line's event feed and a machine inspector. The selected line (and run)
+ * is in focus; the other lines play their latest finished run on the same clock.
+ */
 /** Page heading kept in loading, empty and error states. */
 function Page({ title, children }) {
   return (
@@ -24,7 +28,8 @@ function Page({ title, children }) {
 export default function Factory3D() {
   const [params] = useSearchParams();
   const current = useCurrentLine();
-  const twin = useTwin({ lineId: current.lineId, runId: params.get('run') });
+  // 60× by default: slow enough to watch units move from machine to machine.
+  const twin = useTwin({ lineId: current.lineId, runId: params.get('run'), defaultSpeed: 60 });
   const flow = useRunFlow({
     runId: twin.runId,
     lineId: twin.lineId,
@@ -96,16 +101,22 @@ export default function Factory3D() {
       ) : !twin.line ? (
         <Skeleton label="Loading line" className="flex-1" />
       ) : (
-        <TwinView
+        <PlantView
           className="flex-1"
-          line={twin.line}
-          playback={twin.playback}
+          lines={twin.lines}
+          selectedLineId={twin.lineId}
+          selected={{
+            line: twin.line,
+            playback: twin.playback,
+            flow: flow.flow,
+            analysis: twin.analysis,
+          }}
+          onSelectLine={(line) => set({ line })}
           t={twin.replay.t}
           bottleneckId={twin.bottleneckId}
           selectedId={twin.selectedId}
           onSelect={twin.setSelectedId}
           animate={twin.replay.playing}
-          flow={flow.flow}
         >
           {noRun && (
             <div className="absolute left-4 top-4 z-20 max-w-sm rounded-md border bg-surface/95 p-4 text-sm">
@@ -141,7 +152,21 @@ export default function Factory3D() {
               />
             </div>
           )}
-        </TwinView>
+          {twin.runId && !selected && (
+            <section
+              aria-label="What is happening"
+              className="absolute right-4 top-4 z-20 w-80 rounded-md border bg-surface/95 p-3"
+            >
+              <h2 className="mb-2 text-sm font-semibold">What is happening on {twin.line.name}</h2>
+              <EventFeed
+                events={twin.playback?.events}
+                shifts={twin.analysis?.shifts}
+                t={twin.replay.t}
+                stations={twin.analysis?.stations ?? []}
+              />
+            </section>
+          )}
+        </PlantView>
       )}
     </div>
   );
