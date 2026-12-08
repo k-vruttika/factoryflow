@@ -33,6 +33,8 @@ const productSchema = new Schema(
     },
     description: { type: String, default: '', maxlength: 500 },
     shelfLifeDays: { type: Number, default: null, min: 1 },
+    /** Good units per shipping case; null = the type's default (PACK_SIZE_DEFAULTS). */
+    packSize: { type: Number, default: null, min: 1, max: 1000 },
     image: { type: imageSchema, default: null },
     /** The lines that make this product (Products, Inventory and Orders filter by line). */
     lineIds: { type: [{ type: Schema.Types.ObjectId, ref: 'Line' }], default: [] },
@@ -132,6 +134,7 @@ export function productFields(p) {
     pricePaise: p.pricePaise,
     description: p.description ?? '',
     shelfLifeDays: p.shelfLifeDays ?? null,
+    packSize: p.packSize ?? null,
     lineIds: (p.lineIds ?? []).map(String),
     fill,
     qcLimits: plain(p.qcLimits),

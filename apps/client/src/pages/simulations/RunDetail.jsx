@@ -1,8 +1,22 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { RotateCcw, Repeat, Square } from 'lucide-react';
 import { PERMISSIONS, RUN_KPIS } from '@factoryflow/shared';
-import { Button, ButtonLink, DataTable, ErrorState, Panel, Skeleton } from '../../components/ui';
+import {
+  Button,
+  ButtonLink,
+  DataTable,
+  ErrorState,
+  Panel,
+  Skeleton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '../../components/ui';
+import { FlowView } from '../../features/flow/LazyFlowView.jsx';
+import { useRunFlow } from '../../features/flow/useRunFlow.js';
+import { useLineRoom } from '../../realtime/hooks.js';
 import { useCan } from '../../auth/hooks.js';
 import {
   formatDuration,
@@ -162,6 +176,16 @@ export default function RunDetail() {
   useEffect(() => setWatching(active), [active]);
   const [cancel, cancelState] = useCancelSimulationMutation();
   const [retry, retryState] = useRetrySimulationMutation();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'flow' ? 'flow' : 'results';
+  const setTab = (next) => setParams(next === 'flow' ? { tab: 'flow' } : {}, { replace: true });
+  useLineRoom(run?.lineId ?? null);
+  const flow = useRunFlow({
+    runId,
+    lineId: run?.lineId ?? null,
+    ready: run?.status === 'succeeded',
+    shiftSec: run ? run.shiftMinutes * 60 : undefined,
+  });
 
   if (isLoading) {
     return (
@@ -263,48 +287,60 @@ export default function RunDetail() {
         </Panel>
       )}
 
-      {run.status === 'succeeded' && run.ci && (
-        <>
-          <section aria-label="Key figures" className="grid grid-cols-3 gap-3 xl:grid-cols-6">
-            {RUN_KPIS.map((k) => (
-              <KpiCiTile key={k.key} kpi={k.key} ci={run.ci[k.key]} />
-            ))}
-          </section>
-          <Panel
-            title="Machines"
-            info="Means over the replications; utilisation is processing plus rework time"
-            actions={<StateLegend />}
-            padded={false}
-          >
-            <MachinesTable run={run} />
-          </Panel>
-          <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4">
-            <Panel title="Spread between replications">
-              <ReplicationStrip run={run} />
-            </Panel>
-            <Panel title="Also measured">
-              <dl className="grid grid-cols-2 gap-y-2 text-sm">
-                <dt className="text-muted">Scrapped</dt>
-                <dd className="text-right">
-                  <CiValue kpi="rejects" ci={run.ci.scrapped} />
-                </dd>
-                <dt className="text-muted">Sent to rework</dt>
-                <dd className="text-right">
-                  <CiValue kpi="rejects" ci={run.ci.reworked} />
-                </dd>
-                <dt className="text-muted">Batches</dt>
-                <dd className="text-right font-mono text-xs">
-                  {run.config.batches.length
-                    ? run.config.batches
-                        .map((b) => `${b.name} × ${b.quantity.toLocaleString()}`)
-                        .join(', ')
-                    : 'one product'}
-                </dd>
-              </dl>
-            </Panel>
-          </div>
-        </>
-      )}
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList aria-label="Run views">
+          <TabsTrigger value="results">Results</TabsTrigger>
+          <TabsTrigger value="flow">Flow</TabsTrigger>
+        </TabsList>
+        <TabsContent value="results" className="space-y-4">
+          {run.status === 'succeeded' && run.ci && (
+            <>
+              <section aria-label="Key figures" className="grid grid-cols-3 gap-3 xl:grid-cols-6">
+                {RUN_KPIS.map((k) => (
+                  <KpiCiTile key={k.key} kpi={k.key} ci={run.ci[k.key]} />
+                ))}
+              </section>
+              <Panel
+                title="Machines"
+                info="Means over the replications; utilisation is processing plus rework time"
+                actions={<StateLegend />}
+                padded={false}
+              >
+                <MachinesTable run={run} />
+              </Panel>
+              <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4">
+                <Panel title="Spread between replications">
+                  <ReplicationStrip run={run} />
+                </Panel>
+                <Panel title="Also measured">
+                  <dl className="grid grid-cols-2 gap-y-2 text-sm">
+                    <dt className="text-muted">Scrapped</dt>
+                    <dd className="text-right">
+                      <CiValue kpi="rejects" ci={run.ci.scrapped} />
+                    </dd>
+                    <dt className="text-muted">Sent to rework</dt>
+                    <dd className="text-right">
+                      <CiValue kpi="rejects" ci={run.ci.reworked} />
+                    </dd>
+                    <dt className="text-muted">Batches</dt>
+                    <dd className="text-right font-mono text-xs">
+                      {run.config.batches.length
+                        ? run.config.batches
+                            .map((b) => `${b.name} × ${b.quantity.toLocaleString()}`)
+                            .join(', ')
+                        : 'one product'}
+                    </dd>
+                  </dl>
+                </Panel>
+              </div>
+            </>
+          )}
+          {active && <p className="text-sm text-muted">Results appear when the run finishes.</p>}
+        </TabsContent>
+        <TabsContent value="flow">
+          <FlowView data={flow} hasRun={['queued', 'running', 'succeeded'].includes(run.status)} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

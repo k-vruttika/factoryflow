@@ -75,6 +75,7 @@ export function emptyForm(type = 'liquid') {
     material: '',
     price: '',
     shelfLifeDays: '',
+    packSize: '',
     description: '',
     lineIds: [],
     fill: { ...NUMERIC_DEFAULTS.fill },
@@ -96,6 +97,7 @@ export function productToForm(p) {
     material: p.material,
     price: paiseToRupees(p.pricePaise),
     shelfLifeDays: str(p.shelfLifeDays),
+    packSize: str(p.packSize),
     description: p.description ?? '',
     lineIds: p.lineIds ?? [],
     fill: {
@@ -124,6 +126,7 @@ export function toPayload(values) {
     pricePaise: rupeesToPaise(values.price),
     description: values.description ?? '',
     lineIds: values.lineIds ?? [],
+    packSize: String(values.packSize ?? '').trim() === '' ? null : toNumber(values.packSize),
     shelfLifeDays:
       String(values.shelfLifeDays ?? '').trim() === '' ? null : toNumber(values.shelfLifeDays),
     fill: Object.fromEntries(fields.fill.map((f) => [f.name, toNumber(values.fill[f.name])])),

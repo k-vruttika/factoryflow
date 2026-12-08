@@ -30,6 +30,11 @@ export const analysisApi = baseApi.injectEndpoints({
       query: (runId) => `/analysis/runs/${runId}/playback`,
       providesTags: (_r, _e, runId) => [{ type: 'Analysis', id: `playback-${runId}` }],
     }),
+    /** Unit flow of a finished run: counters over time, packing into cases, unit journeys. */
+    getRunFlow: build.query({
+      query: (runId) => `/analysis/runs/${runId}/flow`,
+      providesTags: (_r, _e, runId) => [{ type: 'Analysis', id: `flow-${runId}` }],
+    }),
     /** Bottleneck prediction (module 07): the line's model, training, a run's predictions. */
     getPredictionModel: build.query({
       query: (lineId) => ({ url: '/predictions/models', params: { lineId } }),
@@ -56,6 +61,7 @@ export const {
   useListShiftsInfiniteQuery,
   useGetShiftQuery,
   useGetPlaybackQuery,
+  useGetRunFlowQuery,
   useGetPredictionModelQuery,
   useTrainPredictionMutation,
   useGetRunPredictionQuery,

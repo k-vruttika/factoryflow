@@ -51,6 +51,7 @@ import {
   ProductionOrder,
   QcInspection,
   Report,
+  RunFlow,
   Scenario,
   SimulationRun,
   StockMovement,
@@ -198,6 +199,11 @@ describe('seed', () => {
     const lineA = lines[0].id;
     const onA = await Product.find({ lineIds: lineA }, { sku: 1 }).lean();
     expect(onA.map((p) => p.sku).sort()).toEqual(['MJ-500', 'MW-1000']);
+    // Units per case by line: A 12, B 24, C 6.
+    for (const [i, size] of [12, 24, 6].entries()) {
+      const made = await Product.find({ lineIds: lines[i].id }, { packSize: 1 }).lean();
+      expect(made.map((p) => p.packSize)).toEqual([size, size]);
+    }
 
     // An edited line is left alone by a re-seed, and nothing is duplicated
     await Line.updateOne({ _id: lineA }, { $set: { description: 'edited' } });
@@ -244,6 +250,12 @@ describe('seed', () => {
     for (const lineId of lineIds) {
       expect(await ProductionOrder.countDocuments({ lineId })).toBeGreaterThan(0);
       expect(await SimulationRun.countDocuments({ lineId, status: 'succeeded' })).toBe(1);
+      // The run's unit flow is stored, packed with its products' case sizes.
+      const runFlow = await RunFlow.findOne({ lineId }).lean();
+      expect(runFlow.flow.totals.cases).toBeGreaterThan(0);
+      expect(runFlow.flow.products.map((p) => p.packSize)).toEqual(
+        expect.arrayContaining([{ 0: 12, 1: 24, 2: 6 }[lineIds.indexOf(lineId)]]),
+      );
       expect(await WorkOrder.countDocuments({ lineId, kind: 'breakdown' })).toBe(1);
       expect(await Report.countDocuments({ lineId })).toBe(1);
       expect(await Batch.countDocuments({ lineId })).toBeGreaterThan(0);

@@ -1575,6 +1575,27 @@ const paths = {
       responses: { 200: ok('Frames and incidents'), ...common, 404: err('Run not found') },
     },
   },
+  '/analysis/runs/{id}/flow': {
+    get: {
+      tags: ['Analysis'],
+      summary: 'Unit flow of a finished run: counters over time, packing and unit journeys',
+      description:
+        'Replication 0 of a run. Per machine (flow order) the cumulative units in, out, ' +
+        'rejected, reworked, scrapped and the WIP at the end of each bucket (`bucketSec`, 60 s); ' +
+        'cumulative cases packed; per product the pack size, good units, cases (= floor(good / ' +
+        'packSize)) and units in the open case; and the journeys (enter, start, pass, reject, ' +
+        'rework, scrap, pack) of every 20th unit, capped at 30 000 events (`units.truncated`). ' +
+        'Runs from before unit flow are simulated again (deterministic) and stored. Live runs ' +
+        'send the same data to the line room as `sim:flow` chunks of one simulated hour.',
+      security: bearer,
+      parameters: [pathParam('id', 'Run id')],
+      responses: {
+        200: ok('The unit flow'),
+        ...common,
+        404: err('Run not found or not finished'),
+      },
+    },
+  },
   '/analysis/latest': {
     get: {
       tags: ['Analysis'],

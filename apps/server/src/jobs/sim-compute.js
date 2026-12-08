@@ -1,10 +1,10 @@
 // Runs the replications of one simulation and its bottleneck detection (pure, synchronous).
 // Used by the worker thread (sim-worker.js) and by the seed, so both store the same results.
 import { detectBottlenecks, runReplications, summarize } from '@factoryflow/sim-engine';
-import { BOTTLENECK_MIN_INTERVAL_SEC, compactSamples } from '@factoryflow/shared';
+import { BOTTLENECK_MIN_INTERVAL_SEC, FLOW_OPTIONS, compactSamples } from '@factoryflow/shared';
 
-/** Replication 0 is stored: per-minute samples and the incident events. */
-const DETAIL = { timeline: { bucketSec: 60 }, events: true };
+/** Replication 0 is stored: per-minute samples, the incident events and the unit flow. */
+const DETAIL = { timeline: { bucketSec: 60 }, events: true, flow: FLOW_OPTIONS };
 /** Every replication keeps its trace long enough for bottleneck detection. */
 const EACH = { trace: true };
 
@@ -39,7 +39,8 @@ function summariseBottlenecks(first, perRep, stations) {
 
 /**
  * Simulate { config, seed, replications, shiftMinutes }. onTicks(ticks) gets replication 0's
- * per-minute states; onProgress(completed, total) runs after each replication.
+ * per-minute states and its unit flow (`ticks.flow`); onProgress(completed, total) runs after
+ * each replication. The result's `first.flow` is replication 0's unit flow.
  */
 export function computeRun(
   { config, seed, replications, shiftMinutes },
@@ -70,7 +71,7 @@ export function computeRun(
       if (i === 0) {
         firstDetection = detection;
         const ticks = ticksOf(run);
-        if (ticks) onTicks?.(ticks);
+        if (ticks) onTicks?.({ ...ticks, flow: run.flow ?? null });
       }
       onProgress?.(i + 1, replications);
     },

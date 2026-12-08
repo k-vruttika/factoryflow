@@ -2,6 +2,7 @@ import { Component, Suspense, lazy, useMemo, useState } from 'react';
 import { Skeleton } from '../../components/ui';
 import { cn } from '../../lib/cn.js';
 import { CauseLegend } from '../bottlenecks/parts.jsx';
+import { flowAt, trackIndex, tracksAt } from '@factoryflow/shared';
 import { ACTIVE_STATES, STATE_LABELS, frameAt, sceneLayout } from './frames.js';
 import { useTokenColors } from './useTokenColors.js';
 
@@ -82,7 +83,8 @@ export function MachineStrip({ machines, frames, bottleneckId, selectedId, onSel
 /**
  * The 3D twin of a line at simulated second `t` of a run's playback.
  * props: line, playback (or null: the line idle), t, bottleneckId, selectedId, onSelect,
- * animate (live glow), className, overlay (extra controls drawn over the scene).
+ * animate (live glow), flow (the run's unit flow: units travel and become cartons), followId
+ * (a followed unit, drawn larger), className, children (extra controls drawn over the scene).
  */
 export function TwinView({
   line,
@@ -92,6 +94,8 @@ export function TwinView({
   selectedId,
   onSelect,
   animate = false,
+  flow = null,
+  followId = null,
   className,
   children,
 }) {
@@ -99,6 +103,17 @@ export function TwinView({
   const [webgl] = useState(canUseWebGL);
   const layout = useMemo(() => sceneLayout(line), [line]);
   const frame = useMemo(() => frameAt(playback, t ?? 0), [playback, t]);
+  // Units of the run's flow (tracked ones) and the cases packed so far.
+  const index = useMemo(() => (flow ? trackIndex(flow) : null), [flow]);
+  const units = useMemo(() => {
+    if (!flow || !index || t === null || t === undefined) return null;
+    return {
+      stationIds: flow.machines.map((m) => m.id),
+      tracks: tracksAt(index, t, flow.machines.length - 1),
+      cases: flowAt(flow, t).cases,
+      followId,
+    };
+  }, [flow, index, t, followId]);
   const reduceMotion =
     typeof window !== 'undefined' &&
     window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
@@ -136,6 +151,7 @@ export function TwinView({
                 colors={colors}
                 animate={animate && !reduceMotion}
                 label={label}
+                units={units}
               />
             </Suspense>
           </SceneBoundary>

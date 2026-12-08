@@ -4,10 +4,11 @@ import {
   SOCKET_EVENTS,
   defaultMachine,
   listResponseSchema,
+  mergeFlowChunk,
   runBottleneckSchema,
   bottleneckShiftSchema as shiftSchema,
 } from '@factoryflow/shared';
-import { BottleneckShift } from '../src/models/index.js';
+import { BottleneckShift, RunFlow, SimulationRun } from '../src/models/index.js';
 import { bus } from '../src/realtime/bus.js';
 import {
   bearer,
@@ -243,6 +244,54 @@ describe('bottleneck detection on a run', () => {
     );
     expect(tick.payload.machines).toEqual(machines);
     expect((await as('managerB').get(`/api/v1/analysis/runs/${run.id}/playback`)).status).toBe(404);
+  });
+
+  test('GET /analysis/runs/:id/flow: counters, packing and journeys of the stored replication', async () => {
+    const res = await as('qcA').get(`/api/v1/analysis/runs/${run.id}/flow`);
+    expect(res.status).toBe(200);
+    const { flow, shiftSec, lineId } = res.body;
+    expect(shiftSec).toBe(28800);
+    expect(lineId).toBe(scenario.lineId);
+    expect(flow.machines.map((m) => m.id)).toEqual(scenario.config.stations.map((s) => s.id));
+    expect(flow.machines[0].samples).toHaveLength(480);
+    // Every unit accounted for; the good units are the stored replication's output.
+    const t = flow.totals;
+    expect(t.entered).toBe(t.good + t.scrapped + t.inSystem);
+    expect(t.good).toBe(run.perReplication[0].kpis.output);
+    // One product, no pack size set: 12 per case.
+    expect(flow.products).toHaveLength(1);
+    expect(flow.products[0].packSize).toBe(12);
+    expect(t.cases).toBe(Math.floor(t.good / 12));
+    expect(flow.units.events.length).toBeGreaterThan(0);
+
+    // The same flow was streamed live in sim:flow chunks while the run computed.
+    const chunks = messages
+      .filter((m) => m.event === SOCKET_EVENTS.SIM_FLOW && m.payload.runId === run.id)
+      .map((m) => m.payload);
+    expect(chunks).toHaveLength(8); // one per simulated hour
+    let live = null;
+    for (const c of chunks) live = mergeFlowChunk(live, c);
+    expect(live.complete).toBe(true);
+    expect(live.totals).toEqual(flow.totals);
+    expect(live.cases).toEqual(flow.cases);
+    expect(live.units.events).toEqual(flow.units.events);
+
+    // A run stored without its flow gets it simulated again: the same flow, then kept.
+    await RunFlow.deleteOne({ runId: run.id });
+    const again = await as('managerA').get(`/api/v1/analysis/runs/${run.id}/flow`);
+    expect(again.status).toBe(200);
+    expect(again.body.flow).toEqual(flow);
+    expect(await RunFlow.countDocuments({ runId: run.id })).toBe(1);
+
+    // Another plant, an unknown run, and a run that has not finished: 404.
+    expect((await as('managerB').get(`/api/v1/analysis/runs/${run.id}/flow`)).status).toBe(404);
+    expect((await as('managerA').get(`/api/v1/analysis/runs/${oid()}/flow`)).status).toBe(404);
+    await SimulationRun.updateOne({ _id: run.id }, { status: 'failed' });
+    try {
+      expect((await as('managerA').get(`/api/v1/analysis/runs/${run.id}/flow`)).status).toBe(404);
+    } finally {
+      await SimulationRun.updateOne({ _id: run.id }, { status: 'succeeded' });
+    }
   });
 
   test('GET /analysis/latest returns the latest finished run of the plant', async () => {

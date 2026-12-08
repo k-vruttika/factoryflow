@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Boxes, Maximize2, Sparkles } from 'lucide-react';
 import {
@@ -8,7 +8,20 @@ import {
   runRejectRate,
   simulatedOee,
 } from '@factoryflow/shared';
-import { ButtonLink, EmptyState, ErrorState, KpiTile, Panel, Skeleton } from '../components/ui';
+import {
+  ButtonLink,
+  EmptyState,
+  ErrorState,
+  KpiTile,
+  Panel,
+  Skeleton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '../components/ui';
+import { FlowView } from '../features/flow/LazyFlowView.jsx';
+import { useRunFlow } from '../features/flow/useRunFlow.js';
 import { errorMessage } from '../store/api.js';
 import { useListSuggestionsQuery } from '../store/aiApi.js';
 import { bestVerified, formatGain, formatGainCi } from '../features/ai/format.js';
@@ -104,6 +117,14 @@ export default function CommandCenter() {
   const twin = useTwin({ lineId: current.lineId, runId: params.get('run') });
   const chooseLine = (line) => current.setLine(line, {}); // another line: drop the run
   const { run, analysis, replay } = twin;
+  const [view, setView] = useState('twin');
+  const [followId, setFollowId] = useState(null);
+  const flow = useRunFlow({
+    runId: twin.runId,
+    lineId: twin.lineId,
+    ready: run?.status === 'succeeded',
+    shiftSec: twin.endSec,
+  });
 
   const oee = useMemo(() => (run?.status === 'succeeded' ? simulatedOee(run) : null), [run]);
   const rejectRate = run?.status === 'succeeded' ? runRejectRate(run) : null;
@@ -240,57 +261,84 @@ export default function CommandCenter() {
 
       {/* 3. Where is the problem?  5. What should I do? */}
       <div className="grid grid-cols-[minmax(0,1fr)_22rem] gap-4">
-        {!twin.line ? (
-          twin.lineError ? (
-            <Panel>
-              <ErrorState title="Could not load the line" message={errorMessage(twin.lineError)} />
-            </Panel>
-          ) : (
-            <Skeleton label="Loading 3D twin" className="h-[30rem]" />
-          )
-        ) : (
-          <TwinView
-            className="h-[30rem]"
-            line={twin.line}
-            playback={twin.playback}
-            t={replay.t}
-            bottleneckId={twin.bottleneckId}
-            selectedId={twin.selectedId}
-            onSelect={twin.setSelectedId}
-            animate={replay.playing}
-          >
-            <div className="absolute right-3 top-3 z-20">
-              <ButtonLink
-                size="sm"
-                variant="secondary"
-                to={`/factory-3d?line=${twin.lineId}${params.get('run') ? `&run=${params.get('run')}` : ''}`}
+        <Tabs value={view} onValueChange={setView} className="min-w-0">
+          <TabsList aria-label="Line views">
+            <TabsTrigger value="twin">3D twin</TabsTrigger>
+            <TabsTrigger value="flow">Flow</TabsTrigger>
+          </TabsList>
+          <TabsContent value="twin">
+            {!twin.line ? (
+              twin.lineError ? (
+                <Panel>
+                  <ErrorState
+                    title="Could not load the line"
+                    message={errorMessage(twin.lineError)}
+                  />
+                </Panel>
+              ) : (
+                <Skeleton label="Loading 3D twin" className="h-[30rem]" />
+              )
+            ) : (
+              <TwinView
+                className="h-[30rem]"
+                line={twin.line}
+                playback={twin.playback}
+                t={replay.t}
+                bottleneckId={twin.bottleneckId}
+                selectedId={twin.selectedId}
+                onSelect={twin.setSelectedId}
+                animate={replay.playing}
+                flow={flow.flow}
+                followId={followId}
               >
-                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Full screen
-              </ButtonLink>
-            </div>
-            {twin.selectedId && (
-              <div className="absolute left-3 top-3 z-20 max-h-[calc(100%-1.5rem)] overflow-y-auto">
-                <MachineInspector
-                  machine={twin.line.machines.find((m) => m.id === twin.selectedId)}
-                  frame={twin.frame.machines.get(twin.selectedId)}
-                  run={run}
-                  bottleneck={analysis?.bottleneck}
-                  isBottleneck={twin.selectedId === twin.bottleneckId}
-                  onClose={() => twin.setSelectedId(null)}
-                />
-              </div>
+                <div className="absolute right-3 top-3 z-20">
+                  <ButtonLink
+                    size="sm"
+                    variant="secondary"
+                    to={`/factory-3d?line=${twin.lineId}${params.get('run') ? `&run=${params.get('run')}` : ''}`}
+                  >
+                    <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Full screen
+                  </ButtonLink>
+                </div>
+                {twin.selectedId && (
+                  <div className="absolute left-3 top-3 z-20 max-h-[calc(100%-1.5rem)] overflow-y-auto">
+                    <MachineInspector
+                      machine={twin.line.machines.find((m) => m.id === twin.selectedId)}
+                      frame={twin.frame.machines.get(twin.selectedId)}
+                      run={run}
+                      bottleneck={analysis?.bottleneck}
+                      isBottleneck={twin.selectedId === twin.bottleneckId}
+                      onClose={() => twin.setSelectedId(null)}
+                    />
+                  </div>
+                )}
+                {!twin.runId && !twin.analysisLoading && (
+                  <div className="absolute bottom-3 left-3 z-20 max-w-sm rounded-md border bg-surface/95 p-3 text-sm">
+                    No finished run for this line yet.{' '}
+                    <ButtonLink
+                      size="sm"
+                      variant="secondary"
+                      className="ml-1"
+                      to="/simulation-runs"
+                    >
+                      Run a simulation
+                    </ButtonLink>
+                  </div>
+                )}
+              </TwinView>
             )}
-            {!twin.runId && !twin.analysisLoading && (
-              <div className="absolute bottom-3 left-3 z-20 max-w-sm rounded-md border bg-surface/95 p-3 text-sm">
-                No finished run for this line yet.{' '}
-                <ButtonLink size="sm" variant="secondary" className="ml-1" to="/simulation-runs">
-                  Run a simulation
-                </ButtonLink>
-              </div>
-            )}
-          </TwinView>
-        )}
+          </TabsContent>
+          <TabsContent value="flow">
+            <FlowView
+              data={flow}
+              hasRun={Boolean(twin.runId)}
+              followId={followId}
+              onFollow={setFollowId}
+              emptyAction={<ButtonLink to="/simulation-runs">Run a simulation</ButtonLink>}
+            />
+          </TabsContent>
+        </Tabs>
         <div className="space-y-4">
           <InsightCard analysis={analysis} />
           <Panel title="Live event feed" info="The last simulated hour before the playhead">

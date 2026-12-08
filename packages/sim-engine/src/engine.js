@@ -20,6 +20,14 @@
 //
 // Every machine records the time it spends in each state. Active states carry their cause tag
 // (process, rework, changeover, breakdown); waiting states are blocked and starved.
+//
+// Unit flow (`options.flow`, see FLOW_DEFAULTS): every unit has an id. Per machine and per time
+// bucket it counts units in (into its buffer or rework queue), out (handed on, or off the line
+// at the end), rejected, reworked (sent back) and scrapped; WIP at a machine = in - out -
+// rejected. The last machine packs good units into cases of the product's `packSize` (from the
+// batch, else `config.packSize`, else 12). Unit events (enter, start, pass, reject, rework,
+// scrap, pack) are kept for a sample of units (every `unitEvery`-th) up to `maxUnitEvents`.
+// Flow tracking draws no random numbers, so results are identical with or without it.
 
 import { EventQueue } from './heap.js';
 import { createSampler } from './distributions.js';
@@ -56,6 +64,19 @@ export class SimulationStopped extends Error {
 }
 
 const DEFAULT_BUFFER = 2;
+export const DEFAULT_PACK_SIZE = 12;
+export const FLOW_DEFAULTS = Object.freeze({ bucketSec: 60, unitEvery: 10, maxUnitEvents: 20_000 });
+/** Unit event codes in `flow.units.events` rows: [t, unitId, code, stationIndex, extra]. */
+export const UNIT_EVENTS = Object.freeze([
+  'enter',
+  'start',
+  'pass',
+  'reject',
+  'rework',
+  'scrap',
+  'pack',
+]);
+const UE = Object.fromEntries(UNIT_EVENTS.map((k, i) => [k, i]));
 const STOP_CHECK_EVERY = 8192;
 // Random streams, one per purpose and station, so changing one machine leaves the random
 // numbers of the others alone (common random numbers across scenarios).
@@ -109,7 +130,8 @@ function prepare(config) {
  * options: seed, shiftMinutes (default 480), warmupMinutes (statistics start after it),
  *   timeline ({ bucketSec }: per-bucket state seconds, queue and output per machine),
  *   events (true: breakdown, repair, changeover and rework events), trace (true: every state
- *   change and cause-tagged period per machine), shouldStop (() => boolean, polled).
+ *   change and cause-tagged period per machine), shouldStop (() => boolean, polled),
+ *   flow (true or { bucketSec, unitEvery, maxUnitEvents }: unit flow and packing, see above).
  */
 export function simulate(config, options = {}) {
   const { stations: cfgs, arrival, routes, batches, forced } = prepare(config);
@@ -124,6 +146,11 @@ export function simulate(config, options = {}) {
   const shouldStop = options.shouldStop;
   const breakdownsOn = config.breakdowns !== false;
   const saturated = arrival.kind === 'saturated';
+  const flowOpts = options.flow
+    ? { ...FLOW_DEFAULTS, ...(options.flow === true ? {} : options.flow) }
+    : null;
+  const fBucket = flowOpts?.bucketSec ?? 0;
+  const fBuckets = flowOpts ? Math.ceil(shiftSec / fBucket) : 0;
   const arrivalRng = createRng(streamSeed(seed, STREAM.arrivals));
 
   const q = new EventQueue();
@@ -192,6 +219,18 @@ export function simulate(config, options = {}) {
     periods: trace ? [] : null,
     changes: trace ? [{ t: 0, state: 'starved' }] : null,
     buckets: nBuckets ? Array.from({ length: nBuckets }, newBucket) : null,
+    // Unit flow over the whole shift (no warm-up cut): totals and [in, out, rejected,
+    // reworked, scrapped] per bucket.
+    flow: flowOpts
+      ? {
+          in: 0,
+          out: 0,
+          rejected: 0,
+          reworked: 0,
+          scrapped: 0,
+          b: Array.from({ length: fBuckets }, () => [0, 0, 0, 0, 0]),
+        }
+      : null,
   }));
   const last = S.length - 1;
 
@@ -264,6 +303,46 @@ export function simulate(config, options = {}) {
     if (log) log.push({ t: now, type, machineId: s.id, ...extra });
   };
 
+  // ---- unit flow ----
+
+  const FIELD = { in: 0, out: 1, rejected: 2, reworked: 3, scrapped: 4 };
+  const unitEvents = flowOpts ? [] : null;
+  let unitEventsTruncated = false;
+  const packs = []; // per product index: { good, cases, open }
+  const caseBuckets = flowOpts ? new Array(fBuckets).fill(0) : null;
+  const packSizeOf = (p) => {
+    const n = batches[p]?.packSize ?? config.packSize ?? DEFAULT_PACK_SIZE;
+    return Number.isInteger(n) && n >= 1 ? n : DEFAULT_PACK_SIZE;
+  };
+  const fbucket = () => Math.min(fBuckets - 1, Math.floor(now / fBucket));
+
+  function tally(s, key) {
+    if (!s.flow) return;
+    s.flow[key] += 1;
+    s.flow.b[fbucket()][FIELD[key]] += 1;
+  }
+  function unitEvent(type, unit, s, extra = 0) {
+    if (!unitEvents || (unit.id - 1) % flowOpts.unitEvery !== 0) return;
+    if (unitEvents.length >= flowOpts.maxUnitEvents) {
+      unitEventsTruncated = true;
+      return;
+    }
+    unitEvents.push([Math.round(now * 10) / 10, unit.id, UE[type], s ? s.i : -1, extra]);
+  }
+  /** A good unit leaves the last machine: into the open case of its product. */
+  function pack(unit) {
+    if (!flowOpts) return;
+    const p = (packs[unit.product] ??= { good: 0, cases: 0, open: 0 });
+    p.good += 1;
+    p.open += 1;
+    if (p.open === packSizeOf(unit.product)) {
+      p.open = 0;
+      p.cases += 1;
+      caseBuckets[fbucket()] += 1;
+      unitEvent('pack', unit, S[last], p.cases);
+    }
+  }
+
   // ---- supply ----
 
   let batchIdx = 0;
@@ -330,6 +409,8 @@ export function simulate(config, options = {}) {
     const up = S[s.i - 1];
     if (!up || up.phase !== 'blocked' || s.queue.length >= s.capacity) return;
     s.queue.push(up.unit);
+    tally(up, 'out');
+    tally(s, 'in');
     queueChanged(s);
     up.unit = null;
     up.phase = 'idle';
@@ -354,6 +435,8 @@ export function simulate(config, options = {}) {
     wipChanged(1);
     const s0 = S[0];
     s0.queue.push(unit);
+    tally(s0, 'in');
+    unitEvent('enter', unit, s0);
     queueChanged(s0);
     if (!saturated && supplyLeft()) {
       q.push({ t: now + arrivalRng.exponential(60 / arrival.ratePerMin), type: 'arrival' });
@@ -377,6 +460,7 @@ export function simulate(config, options = {}) {
   function onStart(s) {
     s.phase = 'working';
     s.lastProduct = s.unit.product;
+    unitEvent('start', s.unit, s);
     refresh(s);
     setTimer(s, 'finish', s.sampler.sample());
   }
@@ -388,16 +472,22 @@ export function simulate(config, options = {}) {
     const out = s.buckets && Math.floor(now / bucketSec);
     if (s.cfg.rejectRate > 0 && s.rejectRng.next() < s.cfg.rejectRate) {
       if (count) s.rejects += 1;
+      tally(s, 'rejected');
+      unitEvent('reject', unit, s);
       const route = routes[s.i];
       if (route && unit.attempts < route.maxAttempts) {
         unit.attempts += 1;
         unit.rework = true;
         unit.reworkFrom = s.i;
         if (count) s.reworkSent += 1;
+        tally(s, 'reworked');
+        unitEvent('rework', unit, s, route.to);
         record('rework', s, { toMachineId: S[route.to].id, unitId: unit.id });
         q.push({ t: now, type: 'rework', s: route.to, unit });
       } else {
         if (count) s.scrapped += 1;
+        tally(s, 'scrapped');
+        unitEvent('scrap', unit, s);
         wipChanged(-1);
       }
       release(s);
@@ -409,7 +499,10 @@ export function simulate(config, options = {}) {
     }
     if (count) s.passed += 1;
     if (s.buckets && out < nBuckets) s.buckets[out].out += 1;
+    unitEvent('pass', unit, s);
     if (s.i === last) {
+      tally(s, 'out');
+      pack(unit);
       wipChanged(-1);
       release(s);
       return;
@@ -417,6 +510,8 @@ export function simulate(config, options = {}) {
     const next = S[s.i + 1];
     if (next.queue.length < next.capacity) {
       next.queue.push(unit);
+      tally(s, 'out');
+      tally(next, 'in');
       queueChanged(next);
       release(s);
       tryStart(next);
@@ -428,6 +523,7 @@ export function simulate(config, options = {}) {
 
   function onRework(s, unit) {
     s.rq.push(unit);
+    tally(s, 'in');
     if (counting()) s.reworkIn += 1;
     queueChanged(s);
     tryStart(s);
@@ -607,12 +703,67 @@ export function simulate(config, options = {}) {
       };
     }
     if (log) result.log = log;
+    if (flowOpts) result.flow = buildFlow();
     if (trace) {
       result.trace = {
         machines: S.map((s) => ({ id: s.id, periods: s.periods, changes: s.changes })),
       };
     }
     return result;
+  }
+
+  /** The unit flow of the shift (whole shift, no warm-up cut). */
+  function buildFlow() {
+    const products = (batches.length ? batches : [null]).map((b, p) => {
+      const k = packs[p] ?? { good: 0, cases: 0, open: 0 };
+      return { index: p, name: productName(p), packSize: packSizeOf(p), ...k };
+    });
+    let cumCases = 0;
+    const sum = (key) => S.reduce((a, s) => a + s.flow[key], 0);
+    return {
+      bucketSec: fBucket,
+      totals: {
+        entered: arrivals,
+        good: S[last].flow.out,
+        rejected: sum('rejected'),
+        reworked: sum('reworked'),
+        scrapped: sum('scrapped'),
+        inSystem: wip,
+        cases: products.reduce((a, p) => a + p.cases, 0),
+        packed: products.reduce((a, p) => a + p.cases * p.packSize, 0),
+        openCaseUnits: products.reduce((a, p) => a + p.open, 0),
+      },
+      products,
+      machines: S.map((s) => {
+        const c = [0, 0, 0, 0, 0];
+        return {
+          id: s.id,
+          code: s.cfg.code ?? null,
+          name: s.cfg.name ?? null,
+          totals: {
+            in: s.flow.in,
+            out: s.flow.out,
+            rejected: s.flow.rejected,
+            reworked: s.flow.reworked,
+            scrapped: s.flow.scrapped,
+            wip: s.flow.in - s.flow.out - s.flow.rejected,
+          },
+          // Cumulative counts at the end of each bucket: [in, out, rejected, reworked,
+          // scrapped, wip].
+          samples: s.flow.b.map((b) => {
+            for (let k = 0; k < 5; k++) c[k] += b[k];
+            return [c[0], c[1], c[2], c[3], c[4], c[0] - c[1] - c[2]];
+          }),
+        };
+      }),
+      /** Cumulative cases packed at the end of each bucket. */
+      cases: caseBuckets.map((n) => (cumCases += n)),
+      units: {
+        every: flowOpts.unitEvery,
+        events: unitEvents,
+        truncated: unitEventsTruncated,
+      },
+    };
   }
 }
 

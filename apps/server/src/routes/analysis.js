@@ -1,5 +1,7 @@
 import { Router } from 'express';
+import { replicationSeed, simulate, toSeed } from '@factoryflow/sim-engine';
 import {
+  FLOW_OPTIONS,
   PERMISSIONS,
   RUN_STATUSES,
   idParamsSchema,
@@ -11,7 +13,15 @@ import { notFound } from '../errors.js';
 import { containsRegex, paginate } from '../lib/pagination.js';
 import { plantScope, requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { BottleneckShift, RunEvent, SimulationRun, toRunDto, toShiftDto } from '../models/index.js';
+import {
+  BottleneckShift,
+  RunEvent,
+  RunFlow,
+  SimulationRun,
+  toRunDto,
+  toShiftDto,
+} from '../models/index.js';
+import { saveRunFlow, withPackSizes } from '../services/simulations.js';
 
 export const ANALYSIS_MOUNT = '/analysis';
 
@@ -30,6 +40,7 @@ const SOURCE_FIELDS =
  * - GET /analysis/shifts/:id: one shift with its source record populated.
  * - GET /analysis/runs/:id: a run's bottleneck timeline, per-machine shares and its shifts.
  * - GET /analysis/latest: the same for the latest finished run (optionally of one line).
+ * - GET /analysis/runs/:id/flow: the unit flow of a finished run (counters, packing, journeys).
  */
 export function createAnalysisRouter({ config }) {
   const router = Router();
@@ -122,6 +133,41 @@ export function createAnalysisRouter({ config }) {
       bucketSec,
       machines: stations.map((st) => compactSamples(st.id, samples.get(st.id) ?? [])),
       events: incidents,
+    });
+  });
+
+  // The unit flow of a finished run's stored replication. Runs from before unit flow existed
+  // are simulated again (deterministic: same config and seed give the same replication 0)
+  // and stored, once.
+  router.get('/runs/:id/flow', validate({ params: idParamsSchema }), async (req, res) => {
+    const run = await SimulationRun.scoped(req.plantScope)
+      .findById(req.valid.params.id, {
+        config: 1,
+        lineId: 1,
+        plantId: 1,
+        seed: 1,
+        shiftMinutes: 1,
+        status: 1,
+      })
+      .lean();
+    if (!run) throw notFound('Simulation not found');
+    if (run.status !== RUN_STATUSES.SUCCEEDED) throw notFound('This run has not finished');
+    let flow = (await RunFlow.findOne({ runId: run._id }, { flow: 1 }).lean())?.flow;
+    if (!flow) {
+      const config = await withPackSizes(run.config);
+      flow = simulate(config, {
+        seed: replicationSeed(toSeed(run.seed), 0),
+        shiftMinutes: run.shiftMinutes,
+        warmupMinutes: config.warmupMin ?? 0,
+        flow: FLOW_OPTIONS,
+      }).flow;
+      await saveRunFlow(run, flow);
+    }
+    res.json({
+      runId: String(run._id),
+      lineId: String(run.lineId),
+      shiftSec: run.shiftMinutes * 60,
+      flow,
     });
   });
 

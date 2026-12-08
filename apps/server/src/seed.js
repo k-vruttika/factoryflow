@@ -43,7 +43,7 @@ import { hashPassword } from './services/passwords.js';
 import { nextOrderCode, scheduleOrder } from './services/planning.js';
 import { recordInspection } from './services/qc.js';
 import { generateReport } from './services/reports.js';
-import { storeRunResult } from './services/simulations.js';
+import { storeRunResult, withPackSizes } from './services/simulations.js';
 import { SEED_LINES, SEED_LINE_BATCHES, SEED_LINE_PRODUCTS } from './seed-lines.js';
 
 export { SEED_LINES } from './seed-lines.js';
@@ -290,12 +290,16 @@ async function seedLines(plant, req) {
 async function seedProducts(plant, lines) {
   const out = [];
   for (const { type, ...fields } of SEED_PRODUCTS) {
-    const lineIds = lines
-      .filter(({ def }) => SEED_LINE_PRODUCTS[def.key].includes(fields.sku))
-      .map(({ line }) => line._id);
+    const own = lines.filter(({ def }) => SEED_LINE_PRODUCTS[def.key].includes(fields.sku));
+    const lineIds = own.map(({ line }) => line._id);
+    // Packed in the line's case size (A 12, B 24, C 6).
+    const packSize = own[0]?.def.packSize ?? null;
     const product = await PRODUCT_MODELS[type].findOneAndUpdate(
       { plantId: plant._id, sku: fields.sku },
-      { $set: { ...fields, plantId: plant._id }, $addToSet: { lineIds: { $each: lineIds } } },
+      {
+        $set: { ...fields, packSize, plantId: plant._id },
+        $addToSet: { lineIds: { $each: lineIds } },
+      },
       { upsert: true, returnDocument: 'after', runValidators: true },
     );
     out.push({ type, sku: product.sku, name: product.name });
@@ -609,7 +613,7 @@ async function seedRuns(plant, scenarios, req) {
     };
     await SimulationRun.create(run);
     const started = Date.now();
-    const result = computeRun(run);
+    const result = computeRun({ ...run, config: await withPackSizes(run.config) });
     await storeRunResult(run, result, { startedAt: started });
     created += 1;
   }

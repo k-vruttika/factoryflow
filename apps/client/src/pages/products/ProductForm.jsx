@@ -9,6 +9,7 @@ import {
   PERMISSIONS,
   PRODUCT_IMAGE_MAX_BYTES,
   PRODUCT_IMAGE_TYPES,
+  PACK_SIZE_DEFAULTS,
   PRODUCT_TYPE_LABELS,
   PRODUCT_TYPE_VALUES,
   formatInr,
@@ -256,6 +257,13 @@ function ProductFields({ form, editing, product, disabled }) {
         <TextField
           name="shelfLifeDays"
           label="Shelf life (days)"
+          inputMode="numeric"
+          disabled={disabled}
+        />
+        <TextField
+          name="packSize"
+          label="Units per case"
+          hint={`Good units packed in one shipping case. Empty: ${PACK_SIZE_DEFAULTS[type]} for ${PRODUCT_TYPE_LABELS[type].toLowerCase()} products.`}
           inputMode="numeric"
           disabled={disabled}
         />

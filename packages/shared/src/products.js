@@ -4,6 +4,10 @@ import { isoDateSchema, listQuerySchema, objectIdSchema, sortSchema } from './co
 /** Product types (SYNOPSIS 9.5). Each is a Mongoose discriminator with its own fields. */
 export const PRODUCT_TYPES = Object.freeze({ LIQUID: 'liquid', SOLID: 'solid', POWDER: 'powder' });
 export const PRODUCT_TYPE_VALUES = Object.freeze(Object.values(PRODUCT_TYPES));
+/** Good units per shipping case when a product does not say (Line A 12, B 24, C 6). */
+export const PACK_SIZE_DEFAULTS = Object.freeze({ liquid: 12, solid: 24, powder: 6 });
+export const packSizeOf = (product) =>
+  product?.packSize ?? PACK_SIZE_DEFAULTS[product?.type ?? product?.productType] ?? 12;
 export const PRODUCT_TYPE_LABELS = Object.freeze({
   liquid: 'Liquid',
   solid: 'Solid',
@@ -53,6 +57,8 @@ const common = {
     .max(100_000_000, 'At most ₹10,00,000'),
   description: z.string().trim().max(500).default(''),
   shelfLifeDays: num().int().min(1).max(3650).nullable().default(null),
+  /** Good units per shipping case (packing). Null = the type's default. */
+  packSize: num().int('Whole units').min(1, 'At least 1').max(1000).nullable().default(null),
   /** The lines that make this product. Omitted on update = unchanged. */
   lineIds: z.array(objectIdSchema).max(20).optional(),
 };
@@ -160,6 +166,8 @@ export const productSchema = z.object({
   pricePaise: z.number().int(),
   description: z.string(),
   shelfLifeDays: z.number().int().nullable(),
+  /** As stored: null = the type's default (packSizeOf). */
+  packSize: z.number().int().nullable(),
   lineIds: z.array(objectIdSchema),
   fill: z.record(z.string(), z.union([z.string(), z.number()])),
   qcLimits: z.record(z.string(), z.union([z.number(), z.boolean()])),

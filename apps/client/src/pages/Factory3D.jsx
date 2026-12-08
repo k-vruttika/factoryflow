@@ -6,6 +6,7 @@ import { LineRunPicker, LinePicker } from '../features/twin/pickers.jsx';
 import { LiveBadge, MachineInspector, PlaybackBar } from '../features/twin/parts.jsx';
 import { TwinView } from '../features/twin/TwinView.jsx';
 import { useTwin } from '../features/twin/useTwin.js';
+import { useRunFlow } from '../features/flow/useRunFlow.js';
 import { useCurrentLine } from '../features/lines/useCurrentLine.js';
 import { PageTitle } from '../layout/PageTitle.jsx';
 
@@ -24,6 +25,12 @@ export default function Factory3D() {
   const [params] = useSearchParams();
   const current = useCurrentLine();
   const twin = useTwin({ lineId: current.lineId, runId: params.get('run') });
+  const flow = useRunFlow({
+    runId: twin.runId,
+    lineId: twin.lineId,
+    ready: twin.run?.status === 'succeeded',
+    shiftSec: twin.endSec,
+  });
   const set = ({ line, run }) => current.setLine(line, { run });
 
   if (twin.linesLoading) {
@@ -98,6 +105,7 @@ export default function Factory3D() {
           selectedId={twin.selectedId}
           onSelect={twin.setSelectedId}
           animate={twin.replay.playing}
+          flow={flow.flow}
         >
           {noRun && (
             <div className="absolute left-4 top-4 z-20 max-w-sm rounded-md border bg-surface/95 p-4 text-sm">

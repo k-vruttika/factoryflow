@@ -1,8 +1,24 @@
 import { randomInt } from 'node:crypto';
 import mongoose from 'mongoose';
-import { ACTIVE_RUN_STATUSES, RUN_STATUSES, SOCKET_EVENTS } from '@factoryflow/shared';
+import {
+  ACTIVE_RUN_STATUSES,
+  FLOW_CHUNK_GAP_MS,
+  PACK_SIZE_DEFAULTS,
+  RUN_STATUSES,
+  SOCKET_EVENTS,
+  flowChunks,
+  packSizeOf,
+} from '@factoryflow/shared';
 import { conflict, notFound } from '../errors.js';
-import { BottleneckShift, RunEvent, Scenario, SimulationRun, jobKeyOf } from '../models/index.js';
+import {
+  BottleneckShift,
+  Product,
+  RunEvent,
+  RunFlow,
+  Scenario,
+  SimulationRun,
+  jobKeyOf,
+} from '../models/index.js';
 import { publishToLine, publishToPlant } from '../realtime/bus.js';
 import {
   announceShifts,
@@ -73,12 +89,68 @@ export function announceStatus(run, extra = {}) {
   });
 }
 
-/** Remove everything a run produced (events and shift records). */
+/** Remove everything a run produced (events, unit flow and shift records). */
 const clearRunOutputs = (runId) =>
   Promise.all([
     RunEvent.deleteMany({ 'meta.runId': runId }),
+    RunFlow.deleteMany({ runId }),
     BottleneckShift.deleteMany({ runId }),
   ]);
+
+/**
+ * The run config with each batch's pack size (from its product, else the type's default), so
+ * the engine packs good units into the right cases. Without batches the engine uses the
+ * config's own packSize, else 12.
+ */
+export async function withPackSizes(config) {
+  const batches = config?.batches ?? [];
+  if (batches.length === 0) return config;
+  const ids = [
+    ...new Set(
+      batches
+        .map((b) => b.productId)
+        .filter(Boolean)
+        .map(String),
+    ),
+  ];
+  const products = ids.length
+    ? await Product.find({ _id: { $in: ids } }, { type: 1, packSize: 1 }).lean()
+    : [];
+  const byId = new Map(products.map((p) => [String(p._id), p]));
+  return {
+    ...config,
+    batches: batches.map((b) => {
+      const product = b.productId ? byId.get(String(b.productId)) : null;
+      return {
+        ...b,
+        packSize:
+          b.packSize ?? (product ? packSizeOf(product) : (PACK_SIZE_DEFAULTS[b.productType] ?? 12)),
+      };
+    }),
+  };
+}
+
+/** Store (or replace) a run's unit flow. */
+export async function saveRunFlow(run, flow) {
+  if (!flow) return;
+  await RunFlow.updateOne(
+    { runId: run._id },
+    { $set: { plantId: run.plantId, lineId: run.lineId, flow } },
+    { upsert: true },
+  );
+}
+
+/**
+ * Live unit flow: replication 0's flow sent to the line's room in one-hour chunks, at most one
+ * every FLOW_CHUNK_GAP_MS (sim:flow). Returns when the last chunk is out.
+ */
+export async function streamFlow(run, flow) {
+  const chunks = flowChunks(flow, { runId: String(run._id), lineId: String(run.lineId) });
+  for (const [i, chunk] of chunks.entries()) {
+    if (i > 0) await new Promise((r) => setTimeout(r, FLOW_CHUNK_GAP_MS));
+    publishToLine(run.lineId, SOCKET_EVENTS.SIM_FLOW, chunk);
+  }
+}
 
 async function replaceRunEvents(run, docs) {
   await RunEvent.deleteMany({ 'meta.runId': run._id });
@@ -107,6 +179,7 @@ export async function storeRunResult(
   { filter = { _id: run._id }, startedAt = Date.now() } = {},
 ) {
   await replaceRunEvents(run, buildRunEvents(run, result.first));
+  await saveRunFlow(run, result.first?.flow);
   const bottleneck = result.bottleneck ? runBottleneckSummary(run, result.bottleneck) : null;
   await replaceShifts(run._id, await linkRecords(run, buildShiftDocs(run, result.bottleneck)));
   const kpis = Object.fromEntries(Object.entries(result.kpis).map(([k, s]) => [k, s.mean]));
@@ -174,9 +247,11 @@ export async function processRun({ job, pool, local, logger, maxRetries }) {
   };
 
   try {
+    const config = await withPackSizes(run.config);
+    let streaming = Promise.resolve();
     const result = await pool.run(
       {
-        config: run.config,
+        config,
         seed: run.seed,
         replications: run.replications,
         shiftMinutes: run.shiftMinutes,
@@ -184,17 +259,25 @@ export async function processRun({ job, pool, local, logger, maxRetries }) {
       {
         onProgress,
         // Replication 0's per-minute machine states, for live views of the line (3D twin).
-        onTicks: ({ bucketSec, machines }) =>
+        onTicks: ({ bucketSec, machines, flow }) => {
           publishToLine(run.lineId, SOCKET_EVENTS.SIM_TICK, {
             runId: String(run._id),
             lineId: String(run.lineId),
             bucketSec,
             machines,
-          }),
+          });
+          // The unit flow follows in throttled chunks (it can be a few hundred kB).
+          if (flow) {
+            streaming = streamFlow(run, flow).catch((err) =>
+              logger?.warn({ err, runId }, 'Could not stream the unit flow'),
+            );
+          }
+        },
         signal: ctrl.signal,
       },
     );
     await writing;
+    await streaming;
     if (ctrl.signal.aborted) return;
     // Cancelled while the results were being written: nothing is stored.
     const stored = await storeRunResult(run, result, { filter: mine, startedAt: started });

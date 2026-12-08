@@ -1596,3 +1596,81 @@ take about 400 simulated shifts (a minute or two); lower "Generations" for a qui
 - The 3D twin draws every machine type with the same model.
 - The dev database's Line A Labeller is still down from an earlier test (an open breakdown);
   close its work order on the Maintenance board to bring the line back to running.
+
+## Unit flow, packing and flow visualisation
+
+**Built**
+
+- Engine (`packages/sim-engine`, v0.7.0): `options.flow` tracks units with ids through the
+  line (enter, start, pass, reject, rework, scrap, pack). Per machine and per minute: in,
+  out, rejected, reworked, scrapped and WIP; cumulative cases. Packing groups good units into
+  cases by each product's pack size (cases = floor(good / packSize); the rest sit in an open
+  case). Unit journeys are sampled (one unit in N) and capped (`units.truncated`). Tracking
+  draws no random numbers, so KPIs are identical with it on or off.
+- Shared (`packages/shared/src/flow.js`): the stored options (one unit in 20, at most 30,000
+  events), live chunking and merging, counters at a moment, unit position and animation
+  tracks, journeys as readable steps, and the units-to-cases waterfall.
+- Products have `packSize` (units per case; null = the type default: liquid 12, solid 24,
+  powder 6). The product form has "Units per case". The seed sets Line A 12, B 24, C 6.
+- Server:
+  - Runs pass each batch's pack size to the engine (`withPackSizes`).
+  - Replication 0's flow is stored in `runflows` (one document per run).
+  - While a run computes, its flow is streamed to the line's room as `sim:flow` chunks (one
+    simulated hour each, at least 150 ms apart).
+  - `GET /analysis/runs/:id/flow` returns the stored flow. Runs from before this feature are
+    simulated again on first view (deterministic, same result) and stored.
+- Client:
+  - Flow tab on run results (`?tab=flow`) and on the Command Center (next to the 3D twin).
+  - Playback at 1×, 10× and 60× with a scrub bar.
+  - Line counters, and an animated 2D strip: queues, machines with WIP, the rework loop, the
+    case packer. Units change look as they pass machines (raw, in progress, sent back,
+    going to packing).
+  - Counters per machine, and the units-to-cases waterfall with its figures listed below.
+  - Packing per product, and "Follow a unit" (pick one or click it in the strip: where it is
+    now and its whole journey).
+  - A live run builds its flow from `sim:flow` and plays it as it arrives.
+  - 3D Factory and the Command Center twin: tracked units travel between machines (colour by
+    stage, rework in the rework colour, the followed unit larger), and packed cases stack up
+    as cartons after the last machine.
+  - The Flow view is loaded only when its tab opens, so Recharts stays out of those pages'
+    bundles.
+
+**How to run**
+
+`npm run dev`, open a finished run in Simulation Runs and choose the Flow tab, or the Flow tab
+on the Command Center. Start a run to watch a live flow.
+
+**Tests**
+
+- engine 48: conservation (entered = good + scrapped + still in the line, and per machine),
+  packing maths, pack size fallback, determinism and identical KPIs, rework loop counts
+  (maxAttempts), a unit's journey, the event cap, speed
+- shared 66: counters at a moment, live chunks merging back to the same flow, a followed unit
+  through rework and packing, the track index, the waterfall, pack size defaults
+- server 236: the flow route (stored, the same as the live chunks, regenerated identically
+  when missing, 404 for another plant, an unknown run and an unfinished run), product pack
+  size, the seed's pack sizes and stored flows
+- client 199: the Flow tab (counters, packing, waterfall, scrub, speed), follow a unit, the
+  error state, a live run built from `sim:flow` chunks, and no flow for a failed run
+- E2E: all passing
+
+**Browser checks** (throwaway script, 1440 px, seeded dev data). All 10 pass:
+
+1. Run results Flow tab: counters, strip, waterfall, packing (cases of 12)
+2. scrubbing changes the counters and shows units in the strip
+3. play at 60× moves time; 1× and 10× select
+4. follow a unit shows its journey
+5. Command Center Flow tab, and the 3D twin with cartons
+6. 3D Factory: units travel, cases stack
+7. product form shows "Units per case"
+8. a live run streams its flow, then shows it stored
+9. light and dark themes
+10. no page errors
+
+**Known gaps**
+
+- Only replication 0 has a flow, like the playback frames.
+- Counters are per minute, so between minutes the strip's units move but the numbers step.
+- One unit in 20 is followed. A run that hits the 30,000-event cap says so under the strip.
+- Products with no pack size use their type's default. The dev DB products seeded before
+  this change have none, which gives the same 12 / 24 / 6.

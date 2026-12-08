@@ -18,6 +18,7 @@ export * from './production.js';
 export * from './optimiser.js';
 export * from './ai.js';
 export * from './prediction.js';
+export * from './flow.js';
 
 /** Machine-readable error codes used in the API error shape. */
 export const ERROR_CODES = Object.freeze({

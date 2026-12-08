@@ -1,8 +1,8 @@
 // Worker-thread entry: runs the replications of one simulation off the API's event loop.
 // Messages in: { id, config, seed, replications, shiftMinutes }.
 // Messages out: { id, type: 'progress', completed, total } after each replication,
-// { id, type: 'ticks', bucketSec, machines } once replication 0 is done (its per-minute states,
-// for live views), then { id, type: 'done', result } or { id, type: 'error', message }.
+// { id, type: 'ticks', bucketSec, machines, flow } once replication 0 is done (its per-minute
+// states and unit flow, for live views), then { id, type: 'done', result } or { id, type: 'error', message }.
 // Cancelling is done by the pool terminating this thread.
 import { parentPort } from 'node:worker_threads';
 import { computeRun } from './sim-compute.js';

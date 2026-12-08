@@ -58,6 +58,7 @@ export const SOCKET_EVENTS = Object.freeze({
   SIM_PROGRESS: 'sim:progress',
   SIM_STATUS: 'sim:status',
   SIM_TICK: 'sim:tick',
+  SIM_FLOW: 'sim:flow',
   BOTTLENECK_SHIFT: 'bottleneck:shift',
   BOTTLENECK_DETECTED: 'bottleneck:detected',
   LAYOUT_LOCKED: 'layout:locked',

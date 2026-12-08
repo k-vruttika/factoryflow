@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { listResponseSchema, productSchema } from '@factoryflow/shared';
+import { listResponseSchema, packSizeOf, productSchema } from '@factoryflow/shared';
 import { AuditLog, PRODUCT_MODELS, Product } from '../src/models/index.js';
 import { IMAGE_BUCKET } from '../src/routes/products.js';
 import {
@@ -132,6 +132,20 @@ describe('products API', () => {
       expect(p.fill.method).toBe({ liquid: 'volume', solid: 'count', powder: 'weight' }[body.type]);
       expect(p.plantId).toBe(String(plantA._id));
       expect(await AuditLog.countDocuments({ action: 'product.create', entityId: p.id })).toBe(1);
+    }
+  });
+
+  test('pack size: set per product, else the type default (liquid 12, solid 24, powder 6)', async () => {
+    const own = await as('managerA').post('/api/v1/products', { ...liquid(), packSize: 20 });
+    expect(own.status).toBe(201);
+    expect(own.body.product.packSize).toBe(20);
+    const plain = await as('managerA').post('/api/v1/products', solid());
+    expect(plain.body.product.packSize).toBeNull(); // stored as "use the default"
+    expect(packSizeOf(plain.body.product)).toBe(24);
+    expect(packSizeOf({ type: 'powder' })).toBe(6);
+    for (const bad of [0, 1001, 2.5]) {
+      const res = await as('managerA').post('/api/v1/products', { ...powder(), packSize: bad });
+      expect(res.status).toBe(400);
     }
   });
 
